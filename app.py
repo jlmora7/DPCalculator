@@ -1,10 +1,10 @@
 import streamlit as st
 import math
 
-# 1. Configuración de la interfaz
+# 1. Configuración de la interfaz (Debe ser la primera instrucción de Streamlit)
 st.set_page_config(page_title="NefroPrescribe Pro", layout="wide", initial_sidebar_state="expanded")
 
-# CORRECCIÓN: Se cambió unsafe_allow_input por unsafe_allow_html
+# CORRECCIÓN DEFINITIVA: El parámetro es unsafe_allow_html
 st.markdown("""
     <style>
     .main { background-color: #f4f7f9; }
