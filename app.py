@@ -291,6 +291,7 @@ if peso > 0 and talla > 0:
 - Solución Diurna: {sol_dpca_diurna}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
+*Reconsiderar prescripción a juicio clinico del médico*"""
 
     st.code(nota_medica, language="text")
 
