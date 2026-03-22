@@ -19,14 +19,13 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 st.title("🩺 PD Prescriber Pro")
-st.caption("Sistema Integral Hibrido de Prescripción en DP (Adulto/Pediátrica)")
+st.caption("Sistema Integral de Prescripción en DP (Adulto/Pediátrica)")
 
 # --- 2. MOTORES DE CÁLCULO ---
 def calcular_asc_adulto(peso, talla):
     return 0.007184 * math.pow(peso, 0.425) * math.pow(talla, 0.725)
 
 def calcular_asc_pediatrica(peso, talla):
-    # Fórmula de Haycock (Estándar en pediatría)
     return 0.024265 * math.pow(peso, 0.5378) * math.pow(talla, 0.3964)
 
 def calcular_v_watson(sexo, edad, peso, talla):
@@ -35,15 +34,12 @@ def calcular_v_watson(sexo, edad, peso, talla):
     return -2.097 + (0.1069 * talla) + (0.2466 * peso)
 
 def calcular_v_pediatrico(sexo, peso, talla):
-    # Fórmula de Mellits-Cheek
     talla_m = talla / 100
     if sexo == 'Masculino':
-        if talla_m < 1.327:
-            return -1.927 + 0.465 * peso + 0.045 * talla
+        if talla_m < 1.327: return -1.927 + 0.465 * peso + 0.045 * talla
         return -21.993 + 0.406 * peso + 0.209 * talla
     else:
-        if talla_m < 1.108:
-            return 0.076 + 0.507 * peso + 0.013 * talla
+        if talla_m < 1.108: return 0.076 + 0.507 * peso + 0.013 * talla
         return -10.313 + 0.252 * peso + 0.154 * talla
 
 # --- 3. CAPTURA DEL PERFIL (SIDEBAR) ---
@@ -61,15 +57,71 @@ with st.sidebar:
     escenario = st.radio("Contexto Clínico", ["LRA (Agudo)", "ERC (Crónico)"])
     if escenario == "LRA (Agudo)":
         cateter = st.radio("Días del Catéter", ["< 48h (Riesgo de fuga)", "> 48h (Maduro)"])
-        frr_val = "Anuria" # En agudo se asume manejo pleno
+        frr_val = "Anuria" 
         transporte_val = "Promedio"
     else:
         frr_val = st.radio("Diuresis Residual", ["> 100 ml/día", "Anuria"])
         transporte_val = st.selectbox("Perfil de Transporte (PET)", ["Promedio", "Alto (Rápido)", "Bajo (Lento)"])
 
     st.header("4. Volemia (POCUS / Clínica)")
-    metodo_vol = st.selectbox("Método de Evaluación", ["POCUS (VCI / Líneas B)", "Examen Físico (Edema / Crépitos)"])
-    hallazgo_vol = st.select_slider("Severidad de Sobrecarga", options=["Euvolémico", "Leve", "Moderada", "Severa"])
+    metodo_vol = st.radio("Método de Evaluación", ["POCUS Avanzado (VExUS + LUS)", "Examen Físico Clínico"])
+    
+    # Motor Lógico POCUS
+    if metodo_vol == "POCUS Avanzado (VExUS + LUS)":
+        st.subheader("Lung Ultrasound (LUS)")
+        lus = st.selectbox("Patrón Pleuropulmonar", [
+            "Líneas A (Patrón Seco)", 
+            "Líneas B Focales (< 3 por espacio)", 
+            "Líneas B Difusas (≥ 3 bilaterales)", 
+            "Líneas B Difusas + Derrame Pleural"
+        ])
+        
+        st.subheader("VExUS Score")
+        vci = st.selectbox("Vena Cava Inferior", ["< 2 cm (Sin plétora)", "≥ 2 cm (Plétora)"])
+        
+        if "≥" in vci:
+            flujo_hep = st.selectbox("Flujo Venoso Hepático", [
+                "Normal (Sonda S > D)", 
+                "Leve (Sonda S < D)", 
+                "Severo (Flujo reverso sistólico)"
+            ])
+            flujo_port = st.selectbox("Vena Porta (Índice Pulsatilidad)", [
+                "Normal (< 30%)", 
+                "Leve (30 - 49%)", 
+                "Severo (≥ 50%)"
+            ])
+            flujo_ren = st.selectbox("Flujo Venoso Intrarenal", [
+                "Normal (Flujo continuo)", 
+                "Leve (Flujo bifásico)", 
+                "Severo (Monofásico diastólico)"
+            ])
+            
+            # Cálculo de Grado VExUS
+            severos = [flujo_hep, flujo_port, flujo_ren].count(lambda x: "Severo" in x)
+            leves = [flujo_hep, flujo_port, flujo_ren].count(lambda x: "Leve" in x)
+            if sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severo" in f) >= 2:
+                vexus_grade = 3
+            elif sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severo" in f) == 1:
+                vexus_grade = 2
+            else:
+                vexus_grade = 1
+        else:
+            vexus_grade = 0
+            
+        # Traducción Algorítmica Global
+        if vexus_grade == 3 or "Derrame" in lus:
+            hallazgo_vol = "Sobrecarga Severa"
+        elif vexus_grade == 2 or "Difusas" in lus:
+            hallazgo_vol = "Sobrecarga Moderada"
+        elif vexus_grade == 1 or "Focales" in lus:
+            hallazgo_vol = "Sobrecarga Leve"
+        else:
+            hallazgo_vol = "Euvolémico"
+            
+        st.info(f"**Resultado POCUS:** VExUS Grado {vexus_grade}. Estado calculado: {hallazgo_vol}.")
+        
+    else:
+        hallazgo_vol = st.select_slider("Severidad de Sobrecarga", options=["Euvolémico", "Leve", "Moderada", "Severa"])
 
 # --- 4. PANEL DE BIOMARCADORES ---
 st.subheader("🧪 Perfil Bioquímico y Gasométrico")
@@ -92,115 +144,115 @@ with c4:
     ca = st.number_input("Calcio (mg/dL)", value=9.0, step=0.1)
     mg = st.number_input("Magnesio (mg/dL)", value=2.0, step=0.1)
 
-# --- 5. LÓGICA DE DECISIÓN CLÍNICA ---
+# --- 5. LÓGICA DE PRESCRIPCIÓN BASE ---
 if tipo_paciente == "Adulto":
     asc = calcular_asc_adulto(peso, talla)
     v_dist = calcular_v_watson(sexo, edad, peso, talla)
-    techo_vol = 1500 # ml/m2
+    vol_base = asc * (1000 if escenario == "LRA (Agudo)" and "Riesgo" in cateter else 1500)
+    vol_sugerido = min(vol_base, 2500) 
 else:
     asc = calcular_asc_pediatrica(peso, talla)
     v_dist = calcular_v_pediatrico(sexo, peso, talla)
-    techo_vol = 1000 if escenario == "LRA (Agudo)" else 1100
+    vol_base = asc * (600 if escenario == "LRA (Agudo)" and "Riesgo" in cateter else 1100)
+    vol_sugerido = vol_base
 
-limite_asc = asc * techo_vol
 urgencia = (k >= 6.0) or (ph < 7.20) or (hco3 < 15) or (bun > 70)
-icodextrina_recomendada = (hallazgo_vol in ["Moderada", "Severa"]) or (glucosa > 200)
+icodextrina_recomendada = ("Moderada" in hallazgo_vol or "Severa" in hallazgo_vol) or (glucosa > 200)
 
-# Procesamiento de Prescripción
+if escenario == "LRA (Agudo)":
+    t_horas_sugerido = 16 if urgencia else 12
+    dwell_sugerido = 60 if urgencia else 120
+else:
+    t_horas_sugerido = 9
+    dwell_sugerido = 120
+
+if na > 145: dwell_sugerido = max(dwell_sugerido, 90)
+
+# --- 6. AJUSTE CLÍNICO INTERACTIVO ---
 if peso > 0 and talla > 0:
-    # Variables DPA
-    if escenario == "LRA (Agudo)":
-        base_kg = 10 if tipo_paciente == "Pediátrico" else (12 if cateter == "< 48h (Riesgo de fuga)" else 20)
-        vol_ciclo = min(peso * base_kg, limite_asc)
-        t_horas = 24 if urgencia else 12
-        dwell = 60 if urgencia else 120
-        if na > 145: dwell = max(dwell, 90)
-        
-        ciclos = math.floor((t_horas * 60) / (dwell + 20))
-        vol_total = vol_ciclo * ciclos
-        last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 1.5%"
-        
-        # Variables DPCA
-        recambios_dpca = 4 if tipo_paciente == "Adulto" else 5
-        sol_dpca = "Dextrosa 1.5% o 2.5% según balance"
-        noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else "Igual a diurno"
-        
-    else: # ERC
-        vol_ciclo = min(limite_asc, 2500 if tipo_paciente == "Adulto" else 1200 * asc)
-        t_horas = 9
-        ciclos = 3 if (frr_val == "> 100 ml/día" and hallazgo_vol == "Euvolémico" and tipo_paciente == "Adulto") else 5
-        dwell = ((t_horas * 60) - (ciclos * 20)) / ciclos
-        vol_total = vol_ciclo * ciclos
-        last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 1.5% o Día Seco"
-        
-        # Variables DPCA
-        recambios_dpca = 3 if frr_val == "> 100 ml/día" else 4
-        sol_dpca = "Dextrosa 1.5%"
-        noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 2.5%"
-
-    # --- 6. RENDERIZADO DE RESULTADOS ---
     st.divider()
-    tab1, tab2, tab3 = st.tabs(["🚀 DPA (Cicladora)", "💧 DPCA (Manual)", "📊 Adecuación Semanal"])
+    st.subheader("⚙️ Ajuste Fino de Prescripción (Juicio Clínico)")
+    
+    col_aj1, col_aj2, col_aj3 = st.columns(3)
+    vol_ciclo_final = col_aj1.number_input("Volumen a Infundir (ml)", value=int(vol_sugerido), step=50)
+    t_horas_final = col_aj2.number_input("Tiempo de Terapia (Horas)", value=int(t_horas_sugerido), min_value=1, max_value=24, step=1)
+    dwell_final = col_aj3.number_input("Estancia en Cavidad / Dwell (min)", value=int(dwell_sugerido), min_value=30, step=10)
+
+    if na > 145 and dwell_final < 90:
+        st.error("🚨 Precaución: Reducir el dwell a < 90 min con Sodio > 145 precipitará *Sodium Sieving*.")
+    if vol_ciclo_final > (asc * 1500 if tipo_paciente == "Adulto" else asc * 1200):
+        st.warning(f"⚠️ El volumen excede el límite recomendado para un ASC de {asc:.2f} m². Riesgo de aumento de PIA.")
+
+    ciclos_final = math.floor((t_horas_final * 60) / (dwell_final + 20))
+    vol_total_final = vol_ciclo_final * ciclos_final
+    
+    last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else ("Dextrosa 1.5%" if escenario == "LRA (Agudo)" else "Dextrosa 1.5% o Día Seco")
+    sol_dpca = "Dextrosa 1.5% o 2.5% según balance" if escenario == "LRA (Agudo)" else "Dextrosa 1.5%"
+    noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else ("Igual a diurno" if escenario == "LRA (Agudo)" else "Dextrosa 2.5%")
+    recambios_dpca = math.floor(24 / ((dwell_final + 20)/60)) if escenario == "LRA (Agudo)" else (3 if frr_val == "> 100 ml/día" else 4)
+
+    # --- 7. RENDERIZADO DE RESULTADOS ---
+    st.divider()
+    tab1, tab2, tab3 = st.tabs(["🚀 DPA (Cicladora)", "💧 DPCA (Manual)", "📊 Adecuación Semanal y UF"])
 
     with tab1:
-        st.subheader(f"Prescripción DPA ({tipo_paciente})")
+        st.subheader(f"Indicación Médica: DPA ({tipo_paciente})")
         c_r1, c_r2, c_r3 = st.columns(3)
-        c_r1.metric("Tiempo de Terapia", f"{t_horas} h")
-        c_r2.metric("Ciclos Totales", f"{ciclos}")
-        c_r3.metric("Volumen Total", f"{vol_total:.0f} ml")
+        c_r1.metric("Tiempo de Terapia", f"{t_horas_final} h")
+        c_r2.metric("Ciclos Totales", f"{ciclos_final}")
+        c_r3.metric("Volumen Total", f"{vol_total_final:.0f} ml")
         
         c_r4, c_r5 = st.columns(2)
-        c_r4.metric("Volumen por Ciclo", f"{vol_ciclo:.0f} ml")
-        c_r5.metric("Permanencia (Dwell)", f"{dwell:.0f} min")
+        c_r4.metric("Volumen de Llenado", f"{vol_ciclo_final:.0f} ml")
+        c_r5.metric("Estancia (Dwell)", f"{dwell_final:.0f} min")
         
         st.markdown(f"**Última Infusión:** :blue[{last_fill}]")
         if icodextrina_recomendada:
-            st.success("**Preservación Peritoneal:** Icodextrina sugerida por datos de sobrecarga y/o hiperglucemia.")
+            st.success("**Estrategia Biocompatible:** Icodextrina sugerida por POCUS con sobrecarga hídrica / hiperglucemia.")
 
     with tab2:
-        st.subheader(f"Prescripción DPCA ({tipo_paciente})")
+        st.subheader(f"Indicación Médica: DPCA ({tipo_paciente})")
         cd1, cd2 = st.columns(2)
         cd1.metric("Recambios al Día", f"{recambios_dpca}")
-        cd2.metric("Volumen por Bolsa", f"{vol_ciclo:.0f} ml")
-        
-        st.markdown(f"**Esquema Diurno:** {sol_dpca}")
-        st.markdown(f"**Esquema Nocturno (Larga permanencia):** {noc_dpca}")
+        cd2.metric("Volumen por Bolsa", f"{vol_ciclo_final:.0f} ml")
+        st.markdown(f"**Solución Diurna:** {sol_dpca}")
+        st.markdown(f"**Solución Nocturna:** {noc_dpca}")
 
     with tab3:
-        st.subheader("Cálculo Cinético (Kt/V y Ccr)")
-        st.caption("Ingrese los datos de la recolección de 24 horas para evaluar el aclaramiento.")
+        st.subheader("Cálculo Cinético (Kt/V, Ccr y UF)")
         
         c_a1, c_a2 = st.columns(2)
         vol_drenado = c_a1.number_input("Vol. Drenado Peritoneal 24h (L)", value=0.0, step=0.1)
         diuresis_24 = c_a2.number_input("Diuresis Residual 24h (L)", value=0.0, step=0.1)
         
         c_l1, c_l2, c_l3, c_l4 = st.columns(4)
-        u_d = c_l1.number_input("Urea Dializado", value=0.0)
-        cr_d = c_l2.number_input("Cr Dializado", value=0.0)
-        u_o = c_l3.number_input("Urea Orina", value=0.0)
-        cr_o = c_l4.number_input("Cr Orina", value=0.0)
+        u_d = c_l1.number_input("Urea Dializado (mg/dL)", value=0.0)
+        cr_d = c_l2.number_input("Cr Dializado (mg/dL)", value=0.0)
+        u_o = c_l3.number_input("Urea Orina (mg/dL)", value=0.0)
+        cr_o = c_l4.number_input("Cr Orina (mg/dL)", value=0.0)
         
         if v_dist > 0 and urea > 0 and cr > 0:
-            # Kt/V Semanal
             ktv_p = 7 * ((u_d / urea) * vol_drenado) / v_dist
             ktv_r = 7 * ((u_o / urea) * diuresis_24) / v_dist if diuresis_24 > 0 else 0
-            ktv_total = ktv_p + ktv_r
             
-            # Ccr Semanal estandarizado a 1.73m2
             ccr_p = 7 * ((cr_d / cr) * vol_drenado) * (1.73 / asc)
             ccr_r = 7 * ((((cr_o / cr) * diuresis_24) + ((u_o / urea) * diuresis_24)) / 2) * (1.73 / asc) if diuresis_24 > 0 else 0
-            ccr_total = ccr_p + ccr_r
+            
+            uf_neta = (vol_drenado * 1000) - vol_total_final
             
             st.divider()
-            res1, res2 = st.columns(2)
-            res1.metric("Kt/V Urea Total", f"{ktv_total:.2f}", delta="Meta ≥ 1.7", delta_color="normal" if ktv_total >= 1.7 else "inverse")
-            res2.metric("Aclaramiento Cr (L/sem/1.73m²)", f"{ccr_total:.1f}", delta="Meta ≥ 45", delta_color="normal" if ccr_total >= 45 else "inverse")
+            res1, res2, res3 = st.columns(3)
+            res1.metric("Kt/V Urea", f"{ktv_p + ktv_r:.2f}", delta="Meta ≥ 1.7", delta_color="normal" if (ktv_p + ktv_r) >= 1.7 else "inverse")
+            res2.metric("Ccr (L/sem/1.73m²)", f"{ccr_p + ccr_r:.1f}", delta="Meta ≥ 45", delta_color="normal" if (ccr_p + ccr_r) >= 45 else "inverse")
+            res3.metric("Ultrafiltración Neta", f"{uf_neta:.0f} ml", delta="Positiva" if uf_neta > 0 else "Negativa", delta_color="normal" if uf_neta >= 0 else "inverse")
             
             st.caption(f"ASC ({'Haycock' if tipo_paciente == 'Pediátrico' else 'Du Bois'}): {asc:.2f} m² | V ({'Mellits-Cheek' if tipo_paciente == 'Pediátrico' else 'Watson'}): {v_dist:.1f} L")
 
-# --- 7. ALERTAS LATERALES ---
+# --- 8. ALERTAS CLÍNICAS LATERALES ---
 st.sidebar.divider()
-if urgencia: st.sidebar.error("🚨 Urgencia Dialítica (BUN > 70, K ≥ 6 o Acidosis)")
-if na > 145: st.sidebar.warning("⚠️ Riesgo de Sodium Sieving")
-if cl > 110: st.sidebar.warning("⚠️ Hipercloremia: Considere impacto en acidosis metabólica.")
-if p_serico > 5.5: st.sidebar.info("💡 Hiperfosfatemia: Considere ajuste de quelantes, depuración peritoneal limitada para fósforo.")
+st.sidebar.subheader("🚨 Panel de Alertas Clínicas")
+if urgencia: st.sidebar.error("🔥 Urgencia Dialítica (BUN > 70, K ≥ 6 o Acidosis).")
+if na > 145: st.sidebar.warning(f"⚠️ Hipernatremia ({na} mEq/L): Riesgo de Sodium Sieving.")
+if cl > 110: st.sidebar.warning(f"⚠️ Hipercloremia ({cl} mEq/L): Evalúe contribución a la acidosis (Anion Gap).")
+if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Optimice quelantes. Aclaramiento peritoneal de fósforo es limitado.")
+if k < 3.5: st.sidebar.info(f"💡 Hipokalemia ({k} mEq/L): Considere adición de KCl a las bolsas.")
