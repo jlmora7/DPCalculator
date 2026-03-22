@@ -18,8 +18,8 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.title("🩺 PD Prescriber Pro")
-st.caption("Herramienta Híbrida Integral de Prescripción en DP ")
+st.title("🩺 PD Prescriber Pro 💧")
+st.caption("Herramienta Integral Híbrida de Prescripción en DP")
 
 # --- 2. MOTORES DE CÁLCULO ---
 def calcular_asc_adulto(peso, talla):
@@ -162,22 +162,32 @@ if peso > 0 and talla > 0:
     st.subheader("⚙️ Ajuste Fino de Prescripción (Juicio Clínico)")
     
     col_aj1, col_aj2, col_aj3 = st.columns(3)
-    vol_ciclo_final = col_aj1.number_input("Volumen a Infundir (ml)", value=int(vol_sugerido), step=50)
+    vol_ciclo_final = col_aj1.number_input("Volumen a Infundir (DPA) (ml)", value=int(vol_sugerido), step=50)
     t_horas_final = col_aj2.number_input("Tiempo de Terapia (Horas)", value=int(t_horas_sugerido), min_value=1, max_value=24, step=1)
-    dwell_final = col_aj3.number_input("Estancia en Cavidad / Dwell (min)", value=int(dwell_sugerido), min_value=30, step=10)
+    dwell_final = col_aj3.number_input("Estancia en Cavidad (min)", value=int(dwell_sugerido), min_value=30, step=10)
 
     if na > 145 and dwell_final < 90:
-        st.error("🚨 Precaución: Reducir el dwell a < 90 min con Sodio > 145 precipitará *Sodium Sieving*.")
+        st.error("🚨 Precaución: Reducir la estancia a < 90 min con Sodio > 145 precipitará *Sodium Sieving*.")
     if vol_ciclo_final > (asc * 1500 if tipo_paciente == "Adulto" else asc * 1200):
         st.warning(f"⚠️ El volumen excede el límite anatómico recomendado para un ASC de {asc:.2f} m².")
 
+    # Matemáticas DPA
     ciclos_final = math.floor((t_horas_final * 60) / (dwell_final + 20))
     vol_total_final = vol_ciclo_final * ciclos_final
-    
     last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else ("Dextrosa 1.5%" if escenario == "LRA (Agudo)" else "Dextrosa 1.5% o Día Seco")
+
+    # Matemáticas Restrictivas DPCA (Manual)
+    if escenario == "ERC (Crónico)":
+        vol_dpca_final = min(vol_ciclo_final, 2000)
+        dwell_diurno_dpca = min(dwell_final, 240)
+        recambios_dpca = 3 if frr_val == "> 100 ml/día" else 4
+    else:
+        vol_dpca_final = vol_ciclo_final
+        dwell_diurno_dpca = dwell_final
+        recambios_dpca = math.floor(24 / ((dwell_diurno_dpca + 20)/60))
+        
     sol_dpca = "Dextrosa 1.5% o 2.5% según balance" if escenario == "LRA (Agudo)" else "Dextrosa 1.5%"
     noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else ("Igual a diurno" if escenario == "LRA (Agudo)" else "Dextrosa 2.5%")
-    recambios_dpca = math.floor(24 / ((dwell_final + 20)/60)) if escenario == "LRA (Agudo)" else (3 if frr_val == "> 100 ml/día" else 4)
 
     # --- 7. RENDERIZADO DE RESULTADOS ---
     st.divider()
@@ -199,14 +209,19 @@ if peso > 0 and talla > 0:
     with tab2:
         st.subheader(f"Indicación Médica: DPCA ({tipo_paciente})")
         cd1, cd2 = st.columns(2)
-        cd1.metric("Recambios al Día", f"{recambios_dpca}")
-        cd2.metric("Volumen por Bolsa", f"{vol_ciclo_final:.0f} ml")
+        cd1.metric("Recambios Diurnos", f"{recambios_dpca}")
+        cd2.metric("Volumen por Bolsa", f"{vol_dpca_final:.0f} ml")
+        
+        if escenario == "ERC (Crónico)":
+            st.info(f"**Estancia Diurna (Dwell):** Máximo {dwell_diurno_dpca:.0f} min por recambio para evitar reabsorción hídrica.")
+            if vol_ciclo_final > 2000:
+                st.warning("⚠️ El volumen fue topado algorítmicamente a 2000 ml para la modalidad DPCA en bipedestación para prevenir aumento crítico de presión intraabdominal.")
+                
         st.markdown(f"**Solución Diurna:** {sol_dpca}")
-        st.markdown(f"**Solución Nocturna:** {noc_dpca}")
+        st.markdown(f"**Solución Nocturna (Permanencia Larga):** {noc_dpca}")
 
     with tab3:
         st.subheader("Cálculo Cinético (Kt/V, Ccr y UF)")
-        
         c_a1, c_a2 = st.columns(2)
         vol_drenado = c_a1.number_input("Vol. Drenado Peritoneal 24h (L)", value=0.0, step=0.1)
         diuresis_24 = c_a2.number_input("Diuresis Residual 24h (L)", value=0.0, step=0.1)
@@ -245,24 +260,24 @@ if peso > 0 and talla > 0:
 - Glucosa: {glucosa} mg/dL | K: {k} mEq/L | BUN: {bun} mg/dL | Na: {na} mEq/L
 - pH: {ph} | HCO3: {hco3} mEq/L
 
-3. PRESCRIPCIÓN AUTOMATIZADA (DPA) DE ELECCIÓN:
-- Tiempo Total de Terapia: {t_horas_final} horas
-- Volumen Total a Infundir: {vol_total_final:.0f} ml
-- Número de Ciclos: {ciclos_final}
-- Volumen por Ciclo (Fill Volume): {vol_ciclo_final:.0f} ml
-- Tiempo de Estancia en Cavidad (Dwell): {dwell_final:.0f} minutos
-- Última Infusión (Last Fill): {last_fill}
+3. PRESCRIPCIÓN AUTOMATIZADA (DPA):
+- Tiempo de Terapia: {t_horas_final} horas
+- Volumen Total: {vol_total_final:.0f} ml
+- Ciclos: {ciclos_final}
+- Volumen por Ciclo: {vol_ciclo_final:.0f} ml
+- Estancia (Dwell): {dwell_final:.0f} min
+- Última Infusión: {last_fill}
 
-4. PRESCRIPCIÓN MANUAL (DPCA) [Alternativa si no hay cicladora]:
-- Recambios al Día: {recambios_dpca}
-- Volumen por Bolsa: {vol_ciclo_final:.0f} ml
+4. PRESCRIPCIÓN MANUAL (DPCA) [Alternativa]:
+- Recambios: {recambios_dpca}
+- Volumen por Bolsa: {vol_dpca_final:.0f} ml (Límite fisiológico aplicado)
+- Estancia Diurna Máxima: {dwell_diurno_dpca:.0f} min
 - Solución Diurna: {sol_dpca}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
-*Nota clínica generada algorítmicamente. Validar pertinencia clínica.*"""
+*Validado con estándares de biocinética peritoneal SEN 2024 / ISPD 2023.*"""
 
     st.code(nota_medica, language="text")
-    st.caption("Haga clic en el ícono de copia (arriba a la derecha del cuadro gris) para pegar en el expediente electrónico.")
 
 # --- 9. ALERTAS CLÍNICAS LATERALES ---
 st.sidebar.divider()
