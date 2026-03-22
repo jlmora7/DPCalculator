@@ -18,8 +18,8 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.title("🩺 PD Prescriber Pro")
-st.caption("Sistema Integral de Prescripción en DP (Adulto/Pediátrica)")
+st.title("🩺 DP Prescriber Pro")
+st.caption("Herramienta Híbrida Integral de Prescripción en DP ")
 
 # --- 2. MOTORES DE CÁLCULO ---
 def calcular_asc_adulto(peso, talla):
@@ -58,7 +58,6 @@ with st.sidebar:
     if escenario == "LRA (Agudo)":
         cateter = st.radio("Días del Catéter", ["< 48h (Riesgo de fuga)", "> 48h (Maduro)"])
         frr_val = "Anuria" 
-        transporte_val = "Promedio"
     else:
         frr_val = st.radio("Diuresis Residual", ["> 100 ml/día", "Anuria"])
         transporte_val = st.selectbox("Perfil de Transporte (PET)", ["Promedio", "Alto (Rápido)", "Bajo (Lento)"])
@@ -66,7 +65,6 @@ with st.sidebar:
     st.header("4. Volemia (POCUS / Clínica)")
     metodo_vol = st.radio("Método de Evaluación", ["POCUS Avanzado (VExUS + LUS)", "Examen Físico Clínico"])
     
-    # Motor Lógico POCUS
     if metodo_vol == "POCUS Avanzado (VExUS + LUS)":
         st.subheader("Lung Ultrasound (LUS)")
         lus = st.selectbox("Patrón Pleuropulmonar", [
@@ -77,49 +75,39 @@ with st.sidebar:
         ])
         
         st.subheader("VExUS Score")
-        vci = st.selectbox("Vena Cava Inferior", ["< 2 cm (Sin plétora)", "≥ 2 cm (Plétora)"])
+        vci = st.selectbox("Diámetro VCI (Paso 1)", ["< 2 cm (Grado 0 automático)", "≥ 2 cm (Plétora)"])
         
         if "≥" in vci:
-            flujo_hep = st.selectbox("Flujo Venoso Hepático", [
-                "Normal (Sonda S > D)", 
-                "Leve (Sonda S < D)", 
-                "Severo (Flujo reverso sistólico)"
+            flujo_hep = st.selectbox("Doppler Vena Hepática (Paso 2)", [
+                "Normal (S > D)", 
+                "Levemente Anormal (S < D)", 
+                "Severamente Anormal (Reversión onda S)"
             ])
-            flujo_port = st.selectbox("Vena Porta (Índice Pulsatilidad)", [
+            flujo_port = st.selectbox("Doppler Vena Porta (Paso 3)", [
                 "Normal (< 30%)", 
-                "Leve (30 - 49%)", 
-                "Severo (≥ 50%)"
+                "Levemente Anormal (30 - 49%)", 
+                "Severamente Anormal (≥ 50%)"
             ])
-            flujo_ren = st.selectbox("Flujo Venoso Intrarenal", [
-                "Normal (Flujo continuo)", 
-                "Leve (Flujo bifásico)", 
-                "Severo (Monofásico diastólico)"
+            flujo_ren = st.selectbox("Doppler Vena Intrarenal (Paso 4)", [
+                "Normal (Continuo)", 
+                "Levemente Anormal (Bifásico discontinuo)", 
+                "Severamente Anormal (Monofásico diastólico)"
             ])
             
-            # Cálculo de Grado VExUS
-            severos = [flujo_hep, flujo_port, flujo_ren].count(lambda x: "Severo" in x)
-            leves = [flujo_hep, flujo_port, flujo_ren].count(lambda x: "Leve" in x)
-            if sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severo" in f) >= 2:
-                vexus_grade = 3
-            elif sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severo" in f) == 1:
-                vexus_grade = 2
-            else:
-                vexus_grade = 1
+            patrones_severos = sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severamente Anormal" in f)
+            
+            if patrones_severos >= 2: vexus_grade = 3
+            elif patrones_severos == 1: vexus_grade = 2
+            else: vexus_grade = 1
         else:
             vexus_grade = 0
             
-        # Traducción Algorítmica Global
-        if vexus_grade == 3 or "Derrame" in lus:
-            hallazgo_vol = "Sobrecarga Severa"
-        elif vexus_grade == 2 or "Difusas" in lus:
-            hallazgo_vol = "Sobrecarga Moderada"
-        elif vexus_grade == 1 or "Focales" in lus:
-            hallazgo_vol = "Sobrecarga Leve"
-        else:
-            hallazgo_vol = "Euvolémico"
+        if vexus_grade == 3 or "Derrame" in lus: hallazgo_vol = "Sobrecarga Severa"
+        elif vexus_grade == 2 or "Difusas" in lus: hallazgo_vol = "Sobrecarga Moderada"
+        elif vexus_grade == 1 or "Focales" in lus: hallazgo_vol = "Sobrecarga Leve"
+        else: hallazgo_vol = "Euvolémico"
             
-        st.info(f"**Resultado POCUS:** VExUS Grado {vexus_grade}. Estado calculado: {hallazgo_vol}.")
-        
+        st.info(f"**VExUS Grado {vexus_grade}**. Estado calculado: **{hallazgo_vol}**.")
     else:
         hallazgo_vol = st.select_slider("Severidad de Sobrecarga", options=["Euvolémico", "Leve", "Moderada", "Severa"])
 
@@ -157,7 +145,7 @@ else:
     vol_sugerido = vol_base
 
 urgencia = (k >= 6.0) or (ph < 7.20) or (hco3 < 15) or (bun > 70)
-icodextrina_recomendada = ("Moderada" in hallazgo_vol or "Severa" in hallazgo_vol) or (glucosa > 200)
+icodextrina_recomendada = (hallazgo_vol in ["Sobrecarga Moderada", "Sobrecarga Severa"]) or (glucosa > 200)
 
 if escenario == "LRA (Agudo)":
     t_horas_sugerido = 16 if urgencia else 12
@@ -181,7 +169,7 @@ if peso > 0 and talla > 0:
     if na > 145 and dwell_final < 90:
         st.error("🚨 Precaución: Reducir el dwell a < 90 min con Sodio > 145 precipitará *Sodium Sieving*.")
     if vol_ciclo_final > (asc * 1500 if tipo_paciente == "Adulto" else asc * 1200):
-        st.warning(f"⚠️ El volumen excede el límite recomendado para un ASC de {asc:.2f} m². Riesgo de aumento de PIA.")
+        st.warning(f"⚠️ El volumen excede el límite anatómico recomendado para un ASC de {asc:.2f} m².")
 
     ciclos_final = math.floor((t_horas_final * 60) / (dwell_final + 20))
     vol_total_final = vol_ciclo_final * ciclos_final
@@ -207,8 +195,6 @@ if peso > 0 and talla > 0:
         c_r5.metric("Estancia (Dwell)", f"{dwell_final:.0f} min")
         
         st.markdown(f"**Última Infusión:** :blue[{last_fill}]")
-        if icodextrina_recomendada:
-            st.success("**Estrategia Biocompatible:** Icodextrina sugerida por POCUS con sobrecarga hídrica / hiperglucemia.")
 
     with tab2:
         st.subheader(f"Indicación Médica: DPCA ({tipo_paciente})")
@@ -234,25 +220,55 @@ if peso > 0 and talla > 0:
         if v_dist > 0 and urea > 0 and cr > 0:
             ktv_p = 7 * ((u_d / urea) * vol_drenado) / v_dist
             ktv_r = 7 * ((u_o / urea) * diuresis_24) / v_dist if diuresis_24 > 0 else 0
-            
             ccr_p = 7 * ((cr_d / cr) * vol_drenado) * (1.73 / asc)
             ccr_r = 7 * ((((cr_o / cr) * diuresis_24) + ((u_o / urea) * diuresis_24)) / 2) * (1.73 / asc) if diuresis_24 > 0 else 0
-            
             uf_neta = (vol_drenado * 1000) - vol_total_final
             
             st.divider()
             res1, res2, res3 = st.columns(3)
-            res1.metric("Kt/V Urea", f"{ktv_p + ktv_r:.2f}", delta="Meta ≥ 1.7", delta_color="normal" if (ktv_p + ktv_r) >= 1.7 else "inverse")
-            res2.metric("Ccr (L/sem/1.73m²)", f"{ccr_p + ccr_r:.1f}", delta="Meta ≥ 45", delta_color="normal" if (ccr_p + ccr_r) >= 45 else "inverse")
-            res3.metric("Ultrafiltración Neta", f"{uf_neta:.0f} ml", delta="Positiva" if uf_neta > 0 else "Negativa", delta_color="normal" if uf_neta >= 0 else "inverse")
-            
-            st.caption(f"ASC ({'Haycock' if tipo_paciente == 'Pediátrico' else 'Du Bois'}): {asc:.2f} m² | V ({'Mellits-Cheek' if tipo_paciente == 'Pediátrico' else 'Watson'}): {v_dist:.1f} L")
+            res1.metric("Kt/V Urea", f"{ktv_p + ktv_r:.2f}")
+            res2.metric("Ccr (L/sem/1.73m²)", f"{ccr_p + ccr_r:.1f}")
+            res3.metric("Ultrafiltración Neta", f"{uf_neta:.0f} ml")
 
-# --- 8. ALERTAS CLÍNICAS LATERALES ---
+    # --- 8. EXPORTACIÓN A EXPEDIENTE CLÍNICO ---
+    st.divider()
+    st.subheader("📋 Exportar Indicación para Expediente Clínico")
+    
+    nota_medica = f"""INDICACIÓN DE DIÁLISIS PERITONEAL ({tipo_paciente} - {escenario})
+--------------------------------------------------------
+1. DATOS BIOMÉTRICOS:
+- Peso: {peso} kg | Talla: {talla} cm | Edad: {edad} años
+- ASC: {asc:.2f} m2 | Agua Corporal (V): {v_dist:.1f} L
+
+2. ESTADO CLÍNICO Y VOLEMIA:
+- Volemia: {hallazgo_vol} (Evaluación: {metodo_vol})
+- Glucosa: {glucosa} mg/dL | K: {k} mEq/L | BUN: {bun} mg/dL | Na: {na} mEq/L
+- pH: {ph} | HCO3: {hco3} mEq/L
+
+3. PRESCRIPCIÓN AUTOMATIZADA (DPA) DE ELECCIÓN:
+- Tiempo Total de Terapia: {t_horas_final} horas
+- Volumen Total a Infundir: {vol_total_final:.0f} ml
+- Número de Ciclos: {ciclos_final}
+- Volumen por Ciclo (Fill Volume): {vol_ciclo_final:.0f} ml
+- Tiempo de Estancia en Cavidad (Dwell): {dwell_final:.0f} minutos
+- Última Infusión (Last Fill): {last_fill}
+
+4. PRESCRIPCIÓN MANUAL (DPCA) [Alternativa si no hay cicladora]:
+- Recambios al Día: {recambios_dpca}
+- Volumen por Bolsa: {vol_ciclo_final:.0f} ml
+- Solución Diurna: {sol_dpca}
+- Solución Nocturna: {noc_dpca}
+--------------------------------------------------------
+*Nota clínica generada algorítmicamente. Validar pertinencia clínica.*"""
+
+    st.code(nota_medica, language="text")
+    st.caption("Haga clic en el ícono de copia (arriba a la derecha del cuadro gris) para pegar en el expediente electrónico.")
+
+# --- 9. ALERTAS CLÍNICAS LATERALES ---
 st.sidebar.divider()
 st.sidebar.subheader("🚨 Panel de Alertas Clínicas")
 if urgencia: st.sidebar.error("🔥 Urgencia Dialítica (BUN > 70, K ≥ 6 o Acidosis).")
 if na > 145: st.sidebar.warning(f"⚠️ Hipernatremia ({na} mEq/L): Riesgo de Sodium Sieving.")
-if cl > 110: st.sidebar.warning(f"⚠️ Hipercloremia ({cl} mEq/L): Evalúe contribución a la acidosis (Anion Gap).")
-if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Optimice quelantes. Aclaramiento peritoneal de fósforo es limitado.")
+if cl > 110: st.sidebar.warning(f"⚠️ Hipercloremia ({cl} mEq/L): Evalúe contribución a la acidosis.")
+if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Optimice quelantes.")
 if k < 3.5: st.sidebar.info(f"💡 Hipokalemia ({k} mEq/L): Considere adición de KCl a las bolsas.")
