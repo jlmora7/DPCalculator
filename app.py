@@ -1,14 +1,21 @@
 import streamlit as st
 import math
 
-# 1. Configuración de la interfaz (Debe ser la primera instrucción de Streamlit)
+# 1. Configuración de la interfaz (Siempre al inicio)
 st.set_page_config(page_title="NefroPrescribe Pro", layout="wide", initial_sidebar_state="expanded")
 
-# CORRECCIÓN DEFINITIVA: El parámetro es unsafe_allow_html
+# CSS Corregido: Eliminamos el fondo blanco forzado para evitar invisibilidad en modo oscuro
 st.markdown("""
     <style>
-    .main { background-color: #f4f7f9; }
-    .stMetric { background-color: #ffffff; padding: 20px; border-radius: 12px; border-left: 6px solid #1e40af; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    .stMetric {
+        border: 1px solid #1e40af;
+        padding: 15px;
+        border-radius: 10px;
+        background-color: rgba(30, 64, 175, 0.05); /* Fondo sutil adaptable */
+    }
+    div[data-testid="metric-container"] {
+        text-align: center;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -38,11 +45,11 @@ with st.sidebar:
     escenario = st.radio("Contexto Clínico", ["LRA (Agudo)", "ERC (Crónico)"])
     if escenario == "LRA (Agudo)":
         cateter = st.radio("Días del Catéter", ["< 48h (Riesgo de fuga)", "> 48h (Maduro)"])
-        frr = "Anuria"
-        transporte = "Promedio"
+        frr_val = "Anuria"
+        transporte_val = "Promedio"
     else:
-        frr = st.radio("Diuresis Residual", ["> 100 ml/día", "Anuria"])
-        transporte = st.selectbox("Perfil de Transporte (PET)", ["Promedio", "Alto (Rápido)", "Bajo (Lento)"])
+        frr_val = st.radio("Diuresis Residual", ["> 100 ml/día", "Anuria"])
+        transporte_val = st.selectbox("Perfil de Transporte (PET)", ["Promedio", "Alto (Rápido)", "Bajo (Lento)"])
 
     st.header("3. Volemia y POCUS")
     hallazgo_vol = st.selectbox("Evaluación de Volemia", 
@@ -89,7 +96,7 @@ if peso > 0 and talla > 0:
     else:
         vol_ciclo = min(asc * 1500, 2500)
         t_horas = 9
-        ciclos = 3 if (frr == "> 100 ml/día" and hallazgo_vol == "Euvolémico") else (4 if vol_ciclo > 2000 else 5)
+        ciclos = 3 if (frr_val == "> 100 ml/día" and hallazgo_vol == "Euvolémico") else (4 if vol_ciclo > 2000 else 5)
         dwell_final = ((t_horas * 60) - (ciclos * 20)) / ciclos
         vol_total_infundir = vol_ciclo * ciclos
         last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 1.5% / Día Seco"
@@ -100,35 +107,40 @@ if peso > 0 and talla > 0:
     tab1, tab2, tab3 = st.tabs(["🚀 DPA", "💧 DPCA", "📊 Adecuación"])
 
     with tab1:
-        st.subheader(f"Sugerencia DPA ({'Urgencia' if urgencia else 'Estándar'})")
+        st.subheader(f"Prescripción DPA Sugerida ({'Urgencia Dialítica' if urgencia else 'Mantenimiento'})")
         c_r1, c_r2, c_r3 = st.columns(3)
-        c_r1.metric("Tiempo Total", f"{t_horas} h")
-        c_r2.metric("Ciclos", f"{ciclos}")
-        c_r3.metric("Vol. Total", f"{vol_total_infundir:.0f} ml")
+        c_r1.metric("Tiempo de Terapia", f"{t_horas} h")
+        c_r2.metric("Ciclos Totales", f"{ciclos}")
+        c_r3.metric("Volumen Total", f"{vol_total_infundir:.0f} ml")
+        
         c_r4, c_r5 = st.columns(2)
-        c_r4.metric("Vol/Ciclo", f"{vol_ciclo:.0f} ml")
-        c_r5.metric("Dwell", f"{dwell_final:.0f} min")
-        st.info(f"**Última Infusión:** {last_fill}")
+        c_r4.metric("Volumen por Ciclo", f"{vol_ciclo:.0f} ml")
+        c_r5.metric("Permanencia (Dwell)", f"{dwell_final:.0f} min")
+        
+        st.markdown(f"**Última Infusión (Last Fill):** :blue[{last_fill}]")
+        if icodextrina_recomendada:
+            st.success("**Estrategia Biocompatible:** Icodextrina sugerida para evitar fibrosis y descontrol glucémico.")
 
     with tab2:
-        st.subheader("Sugerencia DPCA")
+        st.subheader("Prescripción DPCA Sugerida")
         cd1, cd2 = st.columns(2)
-        cd1.metric("Recambios", f"{recambios_dpca}")
-        cd2.metric("Vol/Bolsa", f"{vol_ciclo:.0f} ml")
+        cd1.metric("Recambios Diarios", f"{recambios_dpca}")
+        cd2.metric("Volumen por Bolsa", f"{vol_ciclo:.0f} ml")
         st.markdown(f"**Solución Diurna:** {sol_dpca}")
-        if escenario == "ERC (Crónico)": st.markdown(f"**Nocturno:** {noc_dpca}")
+        if escenario == "ERC (Crónico)": 
+            st.markdown(f"**Recambio Nocturno:** {noc_dpca}")
 
     with tab3:
-        st.subheader("Cálculo de Kt/V")
+        st.subheader("Análisis Cinético")
         cl1, cl2 = st.columns(2)
         vd = cl1.number_input("Drenado 24h (L)", value=0.0)
         diu = cl2.number_input("Diuresis 24h (L)", value=0.0)
-        if v_dist > 0 and urea > 0:
-            st.caption(f"ASC: {asc:.2f} m² | V: {v_dist:.1f} L")
+        st.divider()
+        st.caption(f"ASC calculada: {asc:.2f} m² | Volumen Watson (V): {v_dist:.1f} L")
 
 # --- ALERTAS ---
 st.sidebar.divider()
-if na > 145: st.sidebar.error(f"🚨 Sodio Alto: Dwell > 90 min")
+if na > 145: st.sidebar.error(f"🚨 Riesgo de Sodium Sieving (Na {na})")
 if k >= 6.0: st.sidebar.error("🚨 Hiperkalemia Crítica")
-if ph < 7.20: st.sidebar.error(f"🚨 Acidosis: pH {ph}")
-if icodextrina_recomendada: st.sidebar.info("💡 Sugerida Icodextrina")
+if ph < 7.20: st.sidebar.error(f"🚨 Acidosis Metabólica (pH {ph})")
+if icodextrina_recomendada: st.sidebar.info("💡 Ahorro de glucosa activado")
