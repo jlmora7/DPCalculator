@@ -2,7 +2,7 @@ import streamlit as st
 import math
 
 # 1. Configuración de la interfaz (Siempre al inicio)
-st.set_page_config(page_title="NefroPrescribe Pro", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="PDPrescribe Pro", layout="wide", initial_sidebar_state="expanded")
 
 # CSS Corregido: Eliminamos el fondo blanco forzado para evitar invisibilidad en modo oscuro
 st.markdown("""
@@ -20,7 +20,7 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 st.title("🩺 Sistema de Prescripción de Precisión en DP")
-st.caption("Protocolos de Medicina Interna - Optimización de Tiempos y Preservación de Membrana.")
+st.caption("Optimización de Tiempos y Preservación de Membrana.")
 
 # --- MOTORES DE CÁLCULO ---
 def calcular_asc(peso, talla):
