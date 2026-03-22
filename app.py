@@ -18,7 +18,7 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.title("🩺 PD Prescriber Pro 💧")
+st.title("🩺 PD Prescriber Pro 💧 ")
 st.caption("Herramienta Integral Híbrida de Prescripción en DP")
 
 # --- 2. MOTORES DE CÁLCULO ---
@@ -145,7 +145,6 @@ else:
     vol_sugerido = vol_base
 
 urgencia = (k >= 6.0) or (ph < 7.20) or (hco3 < 15) or (bun > 70)
-icodextrina_recomendada = (hallazgo_vol in ["Sobrecarga Moderada", "Sobrecarga Severa"]) or (glucosa > 200)
 
 if escenario == "LRA (Agudo)":
     t_horas_sugerido = 16 if urgencia else 12
@@ -155,6 +154,25 @@ else:
     dwell_sugerido = 120
 
 if na > 145: dwell_sugerido = max(dwell_sugerido, 90)
+
+# Estrategia Diferenciada de Soluciones según Volemia
+icodextrina_recomendada = ("Moderada" in hallazgo_vol or "Severa" in hallazgo_vol) or (glucosa > 200)
+
+if "Euvolémico" in hallazgo_vol:
+    sol_dpa_ciclos = "Dextrosa 1.5%"
+    sol_dpca_diurna = "Dextrosa 1.5% en todos los recambios"
+    last_fill = "Dextrosa 1.5% o Día Seco" if escenario == "ERC (Crónico)" else "Dextrosa 1.5%"
+    noc_dpca = "Dextrosa 1.5%" if escenario == "ERC (Crónico)" else "Dextrosa 1.5%"
+elif "Leve" in hallazgo_vol:
+    sol_dpa_ciclos = "Dextrosa 2.5% (o alternado 1.5% / 2.5%)"
+    sol_dpca_diurna = "Bolsas alternas de Dextrosa 1.5% y 2.5%"
+    last_fill = "Dextrosa 2.5%"
+    noc_dpca = "Dextrosa 2.5%"
+else: # Sobrecarga Moderada o Severa
+    sol_dpa_ciclos = "Dextrosa 2.5% estricto (Evitar 4.25%)"
+    sol_dpca_diurna = "Dextrosa 2.5% en todos los recambios"
+    last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 2.5%"
+    noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else "Dextrosa 2.5%"
 
 # --- 6. AJUSTE CLÍNICO INTERACTIVO ---
 if peso > 0 and talla > 0:
@@ -174,7 +192,6 @@ if peso > 0 and talla > 0:
     # Matemáticas DPA
     ciclos_final = math.floor((t_horas_final * 60) / (dwell_final + 20))
     vol_total_final = vol_ciclo_final * ciclos_final
-    last_fill = "Icodextrina 7.5%" if icodextrina_recomendada else ("Dextrosa 1.5%" if escenario == "LRA (Agudo)" else "Dextrosa 1.5% o Día Seco")
 
     # Matemáticas Restrictivas DPCA (Manual)
     if escenario == "ERC (Crónico)":
@@ -185,9 +202,6 @@ if peso > 0 and talla > 0:
         vol_dpca_final = vol_ciclo_final
         dwell_diurno_dpca = dwell_final
         recambios_dpca = math.floor(24 / ((dwell_diurno_dpca + 20)/60))
-        
-    sol_dpca = "Dextrosa 1.5% o 2.5% según balance" if escenario == "LRA (Agudo)" else "Dextrosa 1.5%"
-    noc_dpca = "Icodextrina 7.5%" if icodextrina_recomendada else ("Igual a diurno" if escenario == "LRA (Agudo)" else "Dextrosa 2.5%")
 
     # --- 7. RENDERIZADO DE RESULTADOS ---
     st.divider()
@@ -204,6 +218,7 @@ if peso > 0 and talla > 0:
         c_r4.metric("Volumen de Llenado", f"{vol_ciclo_final:.0f} ml")
         c_r5.metric("Estancia (Dwell)", f"{dwell_final:.0f} min")
         
+        st.markdown(f"**Solución en Ciclos:** {sol_dpa_ciclos}")
         st.markdown(f"**Última Infusión:** :blue[{last_fill}]")
 
     with tab2:
@@ -215,9 +230,9 @@ if peso > 0 and talla > 0:
         if escenario == "ERC (Crónico)":
             st.info(f"**Estancia Diurna (Dwell):** Máximo {dwell_diurno_dpca:.0f} min por recambio para evitar reabsorción hídrica.")
             if vol_ciclo_final > 2000:
-                st.warning("⚠️ El volumen fue topado algorítmicamente a 2000 ml para la modalidad DPCA en bipedestación para prevenir aumento crítico de presión intraabdominal.")
+                st.warning("⚠️ Volumen topado algorítmicamente a 2000 ml para modalidad en bipedestación (prevención de fugas).")
                 
-        st.markdown(f"**Solución Diurna:** {sol_dpca}")
+        st.markdown(f"**Solución Diurna:** {sol_dpca_diurna}")
         st.markdown(f"**Solución Nocturna (Permanencia Larga):** {noc_dpca}")
 
     with tab3:
@@ -266,16 +281,16 @@ if peso > 0 and talla > 0:
 - Ciclos: {ciclos_final}
 - Volumen por Ciclo: {vol_ciclo_final:.0f} ml
 - Estancia (Dwell): {dwell_final:.0f} min
+- Solución en Ciclos: {sol_dpa_ciclos}
 - Última Infusión: {last_fill}
 
 4. PRESCRIPCIÓN MANUAL (DPCA) [Alternativa]:
 - Recambios: {recambios_dpca}
-- Volumen por Bolsa: {vol_dpca_final:.0f} ml (Límite fisiológico aplicado)
+- Volumen por Bolsa: {vol_dpca_final:.0f} ml 
 - Estancia Diurna Máxima: {dwell_diurno_dpca:.0f} min
-- Solución Diurna: {sol_dpca}
+- Solución Diurna: {sol_dpca_diurna}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
-*Validado con estándares de biocinética peritoneal SEN 2024 / ISPD 2023.*"""
 
     st.code(nota_medica, language="text")
 
