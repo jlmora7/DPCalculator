@@ -18,7 +18,7 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.title("🩺 PD Prescriber Pro 💧")
+st.title("🩺 PD Prescriber 💧")
 st.caption("Herramienta Integral Híbrida de Prescripción en DP")
 
 # --- 2. MOTORES DE CÁLCULO ---
@@ -91,7 +91,7 @@ with st.sidebar:
         if "≥" in vci:
             flujo_hep = st.selectbox("Vena Hepática", ["Normal (S > D)", "Leve (S < D)", "Severo (Reversión onda S)"])
             flujo_port = st.selectbox("Vena Porta", ["Normal (< 30%)", "Leve (30 - 49%)", "Severo (≥ 50%)"])
-            flujo_ren = st.selectbox("Vena Intrarenal", ["Normal (Continuo)", "Leve (Bifásico)", "Severo (Monofásico)"])
+            flujo_ren = st.selectbox("Vena Intrarenal", ["Normal (Continuo)", "Leve (Bifásico discontinuo)", "Severo (Monofásico diastólico)"])
             
             patrones_severos = sum(1 for f in [flujo_hep, flujo_port, flujo_ren] if "Severo" in f)
             if patrones_severos >= 2: vexus_grade = 3
@@ -177,7 +177,7 @@ if "Euvolémico" in hallazgo_vol:
     noc_dpca = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 1.5%"
 elif "Leve" in hallazgo_vol:
     sol_dpa_ciclos = "Dextrosa 2.5% (o mixto 1.5% / 2.5%)"
-    sol_dpca_diurna = "Bolsas alternas de 1.5% y 2.5%"
+    sol_dpca_diurna = "Bolsas alternas de Dextrosa 1.5% y 2.5%"
     last_fill = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 2.5%"
     noc_dpca = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 2.5%"
 else: 
@@ -315,15 +315,26 @@ if peso > 0 and talla > 0:
 - Solución Diurna: {sol_dpca_diurna}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
-*Validar los resultados acorde al juicio clínico y estado clínico del paciente*"""
+*Validado mediante parámetros cinéticos ISPD y lineamientos SEN 2024.*"""
 
     st.code(nota_medica, language="text")
 
-# --- 9. ALERTAS CLÍNICAS LATERALES ---
-st.sidebar.divider()
-st.sidebar.subheader("🚨 Panel de Alertas Clínicas")
-if urgencia: st.sidebar.error("🔥 Urgencia Dialítica (BUN > 70, K ≥ 6 o Acidosis).")
-if na > 145: st.sidebar.warning(f"⚠️ Hipernatremia ({na} mEq/L): Riesgo de Sodium Sieving.")
-if cl > 110: st.sidebar.warning(f"⚠️ Hipercloremia ({cl} mEq/L): Evalúe contribución a acidosis.")
-if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Aclaramiento peritoneal limitado.")
-if k < 3.5: st.sidebar.info(f"💡 Hipokalemia ({k} mEq/L): Considere adición de KCl a las bolsas.")
+# --- 10. DESCARGO DE RESPONSABILIDAD (Módulo final) ---
+st.divider()
+
+st.markdown("""
+    <div style='background-color: #6a6e5a; color: #ffffff; padding: 25px; border-radius: 10px; margin-top: 20px; margin-bottom: 20px;'>
+        <h3 style='color: #ffffff; margin-bottom: 15px;'>⚠️ **Descargo de Responsabilidad:**</h3>
+        <ul style='list-style-type: disc; padding-left: 20px;'>
+            <li style='margin-bottom: 10px;'>Esta herramienta tiene fines <b>exclusivamente educativos e informativos</b>. No sustituye el <b>juicio clínico de profesionales de la salud</b>.</li>
+            <li style='margin-bottom: 10px;'>Las decisiones relacionadas con el tratamiento deben ser tomadas únicamente por <b>personal médico calificado</b>, basándose en una <b>evaluación integral del paciente</b> y en los <b>lineamientos de su institución</b>.</li>
+            <li style='margin-bottom: 10px;'>No debe utilizarse esta calculadora como <b>única referencia para decisiones médicas</b>. <b>Verifique siempre los resultados obtenidos</b> y tenga en cuenta el <b>contexto clínico completo</b>.</li>
+            <li style='margin-bottom: 10px;'>Los autores declinan toda responsabilidad por el uso inapropiado de esta herramienta o por las consecuencias derivadas de su aplicación.</li>
+        </ul>
+    </div>
+""", unsafe_allow_html=True)
+
+st.markdown("<div style='text-align: center; color: rgba(255,255,255,0.6); margin-top: 20px;'>© 2026 InfuCalc GEA.</div>", unsafe_allow_html=True)
+st.markdown("<div style='text-align: center; color: rgba(255,255,255,0.6); margin-top: 10px; margin-bottom: 30px;'>Creado por José Luis Mora Loján</div>", unsafe_allow_html=True)
+
+# Finalizar el bloque principal (si existe)
