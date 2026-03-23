@@ -315,7 +315,7 @@ if peso > 0 and talla > 0:
 - Solución Diurna: {sol_dpca_diurna}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
-*Validado mediante parámetros cinéticos ISPD y lineamientos SEN 2024.*"""
+*Validar los resultados otorgados acorde a juicio clínico experto*"""
 
     st.code(nota_medica, language="text")
 
