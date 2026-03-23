@@ -334,7 +334,7 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-st.markdown("<div style='text-align: center; color: rgba(255,255,255,0.6); margin-top: 20px;'>© 2026 InfuCalc GEA.</div>", unsafe_allow_html=True)
+st.markdown("<div style='text-align: center; color: rgba(255,255,255,0.6); margin-top: 20px;'>© 2026 PD Prescriber Pro.</div>", unsafe_allow_html=True)
 st.markdown("<div style='text-align: center; color: rgba(255,255,255,0.6); margin-top: 10px; margin-bottom: 30px;'>Creado por José Luis Mora Loján</div>", unsafe_allow_html=True)
 
 # Finalizar el bloque principal (si existe)
