@@ -18,7 +18,7 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.title("🩺 PD Prescriber 💧")
+st.title("🩺 PD Prescriber Pro 💧")
 st.caption("Herramienta Integral Híbrida de Prescripción en DP")
 
 # --- 2. MOTORES DE CÁLCULO ---
