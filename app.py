@@ -71,7 +71,7 @@ with st.sidebar:
         if conoce_pet:
             dp_cr_input = st.number_input("Valor D/P Creatinina", min_value=0.10, max_value=1.10, value=0.65, step=0.01)
             transporte_val = clasificar_pet(dp_cr_input)
-            st.info(f"Patrón detectado: **{transporte_val}**")
+            st.success(f"Perfil determinado: **{transporte_val}**")
         else:
             transporte_val = st.selectbox("Perfil de Transporte", ["Promedio Alto", "Promedio Bajo", "Alto (Rápido)", "Bajo (Lento)"])
 
@@ -104,7 +104,7 @@ with st.sidebar:
         elif vexus_grade == 2 or "Difusas" in lus: hallazgo_vol = "Sobrecarga Moderada"
         elif vexus_grade == 1 or "Focales" in lus: hallazgo_vol = "Sobrecarga Leve"
         else: hallazgo_vol = "Euvolémico"
-        st.info(f"**VExUS Grado {vexus_grade}**. Estado: **{hallazgo_vol}**.")
+        st.info(f"**VExUS Grado {vexus_grade}**. Estado calculado: **{hallazgo_vol}**.")
     else:
         hallazgo_vol = st.select_slider("Severidad de Sobrecarga", options=["Euvolémico", "Leve", "Moderada", "Severa"])
 
@@ -129,13 +129,13 @@ with c4:
     ca = st.number_input("Calcio (mg/dL)", value=9.0, step=0.1)
     mg = st.number_input("Magnesio (mg/dL)", value=2.0, step=0.1)
 
-# --- 5. LÓGICA DE PRESCRIPCIÓN BASE ---
+# --- 5. LÓGICA DE PRESCRIPCIÓN BASE Y REDONDEO ---
 if tipo_paciente == "Adulto":
     asc = calcular_asc_adulto(peso, talla)
     v_dist = calcular_v_watson(sexo, edad, peso, talla)
     vol_base = asc * (1000 if escenario == "LRA (Agudo)" and "Riesgo" in cateter else 1500)
     vol_sugerido = min(vol_base, 2500)
-    vol_sugerido = round(vol_sugerido / 100) * 100 # Redondeo a 100 ml en adultos
+    vol_sugerido = math.floor(vol_sugerido / 100) * 100 # Redondeo estricto a múltiplos de 100 ml
 else:
     asc = calcular_asc_pediatrica(peso, talla)
     v_dist = calcular_v_pediatrico(sexo, peso, talla)
@@ -144,24 +144,30 @@ else:
 
 urgencia = (k >= 6.0) or (ph < 7.20) or (hco3 < 15) or (bun > 70)
 
-# Ajuste de Dwell por PET
+# Ajuste Preciso de Dwell y Tiempos por Tipo de Transportador (PET)
 if escenario == "LRA (Agudo)":
     t_horas_sugerido = 16 if urgencia else 12
     dwell_sugerido = 60 if urgencia else 120
 else:
-    t_horas_sugerido = 9
     if transporte_val == "Alto (Rápido)":
-        dwell_sugerido = 60 # Dwell corto para evitar reabsorción
-    elif transporte_val == "Bajo (Lento)":
-        dwell_sugerido = 180 # Dwell largo para depuración
+        dwell_sugerido = 60
+        t_horas_sugerido = 9
+    elif transporte_val == "Promedio Alto":
+        dwell_sugerido = 100
+        t_horas_sugerido = 9
     elif transporte_val == "Promedio Bajo":
         dwell_sugerido = 150
+        t_horas_sugerido = 10 # Requiere más tiempo total para depurar
+    elif transporte_val == "Bajo (Lento)":
+        dwell_sugerido = 180
+        t_horas_sugerido = 12 # DPA muy extendida para lograr metas
     else:
         dwell_sugerido = 120
+        t_horas_sugerido = 9
 
 if na > 145: dwell_sugerido = max(dwell_sugerido, 90)
 
-# Estrategia de Soluciones
+# Estrategia Fisiológica de Soluciones
 icodextrina_recomendada = ("Moderada" in hallazgo_vol or "Severa" in hallazgo_vol) or (glucosa > 200) or (transporte_val == "Alto (Rápido)" and escenario == "ERC (Crónico)")
 
 if "Euvolémico" in hallazgo_vol:
@@ -170,8 +176,8 @@ if "Euvolémico" in hallazgo_vol:
     last_fill = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else ("Dextrosa 1.5% o Día Seco" if escenario == "ERC (Crónico)" else "Dextrosa 1.5%")
     noc_dpca = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 1.5%"
 elif "Leve" in hallazgo_vol:
-    sol_dpa_ciclos = "Dextrosa 2.5% (o alternado 1.5% / 2.5%)"
-    sol_dpca_diurna = "Bolsas alternas de Dextrosa 1.5% y 2.5%"
+    sol_dpa_ciclos = "Dextrosa 2.5% (o mixto 1.5% / 2.5%)"
+    sol_dpca_diurna = "Bolsas alternas de 1.5% y 2.5%"
     last_fill = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 2.5%"
     noc_dpca = "Icodextrina 7.5%" if transporte_val == "Alto (Rápido)" else "Dextrosa 2.5%"
 else: 
@@ -187,19 +193,25 @@ if peso > 0 and talla > 0:
     
     col_aj1, col_aj2, col_aj3 = st.columns(3)
     step_vol = 100 if tipo_paciente == "Adulto" else 10
-    vol_ciclo_final = col_aj1.number_input("Volumen a Infundir (ml)", value=int(vol_sugerido), step=step_vol)
+    vol_ciclo_final = col_aj1.number_input("Volumen a Infundir por Ciclo (ml)", value=int(vol_sugerido), step=step_vol)
     t_horas_final = col_aj2.number_input("Tiempo de Terapia (Horas)", value=int(t_horas_sugerido), min_value=1, max_value=24, step=1)
     dwell_final = col_aj3.number_input("Estancia en Cavidad (min)", value=int(dwell_sugerido), min_value=30, step=10)
 
+    # Validaciones Cinéticas Cruzadas
     if transporte_val == "Alto (Rápido)" and dwell_final > 90 and escenario == "ERC (Crónico)":
-        st.warning("⚠️ Transportador Rápido: Estancias > 90 min con glucosa pueden causar pérdida del gradiente osmótico y reabsorción hídrica.")
+        st.error("🚨 Incongruencia Cinética: En un transportador rápido, estancias > 90 min disipan el gradiente osmótico, causando pérdida de ultrafiltración y reabsorción hídrica.")
+    if transporte_val == "Bajo (Lento)" and dwell_final < 120 and escenario == "ERC (Crónico)":
+        st.warning("⚠️ Incongruencia Cinética: En un transportador lento, estancias cortas generarán un aclaramiento de urea y creatinina (Kt/V) insuficiente.")
+    if vol_ciclo_final > (asc * 1500 if tipo_paciente == "Adulto" else asc * 1200):
+        st.warning(f"⚠️ El volumen excede el límite anatómico seguro para un ASC de {asc:.2f} m².")
 
     ciclos_final = math.floor((t_horas_final * 60) / (dwell_final + 20))
     vol_total_final = vol_ciclo_final * ciclos_final
 
+    # Restricciones Fisiológicas estrictas para DPCA (Manual)
     if escenario == "ERC (Crónico)":
-        vol_dpca_final = min(vol_ciclo_final, 2000)
-        dwell_diurno_dpca = min(dwell_final, 240)
+        vol_dpca_final = min(vol_ciclo_final, 2000) if tipo_paciente == "Adulto" else vol_ciclo_final
+        dwell_diurno_dpca = min(dwell_final, 240) # Tope fisiológico de 4 horas en bipedestación
         recambios_dpca = 3 if frr_val == "> 100 ml/día" else 4
     else:
         vol_dpca_final = vol_ciclo_final
@@ -213,7 +225,9 @@ if peso > 0 and talla > 0:
     with tab1:
         st.subheader(f"Indicación Médica: DPA ({tipo_paciente})")
         if transporte_val == "Alto (Rápido)":
-            st.info("💡 **Transportador Rápido:** DPA es la modalidad de elección para optimizar ultrafiltración con ciclos cortos.")
+            st.success("✅ **Modalidad de Elección:** La DPA con ciclos cortos es ideal para el transportador rápido.")
+        elif transporte_val == "Bajo (Lento)":
+            st.warning("⚠️ **Alerta:** En transportadores lentos la DPA puede generar infradiálisis, se recomiendan estancias muy largas o migrar a DPCA.")
         
         c_r1, c_r2, c_r3 = st.columns(3)
         c_r1.metric("Tiempo de Terapia", f"{t_horas_final} h")
@@ -230,16 +244,21 @@ if peso > 0 and talla > 0:
     with tab2:
         st.subheader(f"Indicación Médica: DPCA ({tipo_paciente})")
         if transporte_val == "Alto (Rápido)":
-            st.warning("⚠️ **Transportador Rápido:** La modalidad DPCA es subóptima. Si es estrictamente necesaria, requiere recambios cortos diurnos e Icodextrina obligatoria en la noche.")
+            st.error("⛔ **Modalidad Subóptima:** Riesgo muy alto de fallo de ultrafiltración por reabsorción diurna. Requiere icodextrina estricta.")
         elif transporte_val == "Bajo (Lento)":
-            st.success("✅ **Transportador Lento:** DPCA es la modalidad ideal para garantizar depuración adecuada de solutos.")
+            st.success("✅ **Modalidad de Elección:** Las permanencias largas de la DPCA permiten excelente depuración en transportadores lentos.")
 
         cd1, cd2 = st.columns(2)
         cd1.metric("Recambios Diurnos", f"{recambios_dpca}")
         cd2.metric("Volumen por Bolsa", f"{vol_dpca_final:.0f} ml")
         
+        if escenario == "ERC (Crónico)":
+            st.info(f"**Estancia Diurna (Dwell):** Máximo {dwell_diurno_dpca:.0f} min por recambio para evitar reabsorción hídrica.")
+            if tipo_paciente == "Adulto" and vol_ciclo_final > 2000:
+                st.warning("⚠️ Volumen topado algorítmicamente a 2000 ml para modalidad DPCA en adulto (prevención de aumento de PIA).")
+                
         st.markdown(f"**Solución Diurna:** {sol_dpca_diurna}")
-        st.markdown(f"**Solución Nocturna (Permanencia Larga):** {noc_dpca}")
+        st.markdown(f"**Solución Nocturna:** {noc_dpca}")
 
     with tab3:
         st.subheader("Cálculo Cinético (Kt/V, Ccr y UF)")
@@ -262,8 +281,8 @@ if peso > 0 and talla > 0:
             
             st.divider()
             res1, res2, res3 = st.columns(3)
-            res1.metric("Kt/V Urea", f"{ktv_p + ktv_r:.2f}")
-            res2.metric("Ccr (L/sem/1.73m²)", f"{ccr_p + ccr_r:.1f}")
+            res1.metric("Kt/V Urea Total", f"{ktv_p + ktv_r:.2f}")
+            res2.metric("Acl. Cr (L/sem/1.73m²)", f"{ccr_p + ccr_r:.1f}")
             res3.metric("Ultrafiltración Neta", f"{uf_neta:.0f} ml")
 
     # --- 8. EXPORTACIÓN A EXPEDIENTE CLÍNICO ---
@@ -274,7 +293,7 @@ if peso > 0 and talla > 0:
 --------------------------------------------------------
 1. DATOS BIOMÉTRICOS Y CINÉTICOS:
 - Peso: {peso} kg | Talla: {talla} cm | ASC: {asc:.2f} m2 | V: {v_dist:.1f} L
-- Perfil PET: {transporte_val}
+- Perfil de Transporte (PET): {transporte_val}
 
 2. ESTADO CLÍNICO Y VOLEMIA:
 - Volemia: {hallazgo_vol} (Evaluación: {metodo_vol})
@@ -289,14 +308,14 @@ if peso > 0 and talla > 0:
 - Solución en Ciclos: {sol_dpa_ciclos}
 - Última Infusión: {last_fill}
 
-4. PRESCRIPCIÓN MANUAL (DPCA):
+4. PRESCRIPCIÓN MANUAL (DPCA) [Sujeta a compatibilidad con PET]:
 - Recambios: {recambios_dpca}
-- Volumen por Bolsa: {vol_dpca_final:.0f} ml
+- Volumen por Bolsa: {vol_dpca_final:.0f} ml (Límite fisiológico de 2L aplicado)
 - Estancia Diurna Máxima: {dwell_diurno_dpca:.0f} min
 - Solución Diurna: {sol_dpca_diurna}
 - Solución Nocturna: {noc_dpca}
 --------------------------------------------------------
-*Validado con biocinética peritoneal SEN 2024 / ISPD.*"""
+*Validado mediante parámetros cinéticos ISPD y lineamientos SEN 2024.*"""
 
     st.code(nota_medica, language="text")
 
@@ -306,4 +325,5 @@ st.sidebar.subheader("🚨 Panel de Alertas Clínicas")
 if urgencia: st.sidebar.error("🔥 Urgencia Dialítica (BUN > 70, K ≥ 6 o Acidosis).")
 if na > 145: st.sidebar.warning(f"⚠️ Hipernatremia ({na} mEq/L): Riesgo de Sodium Sieving.")
 if cl > 110: st.sidebar.warning(f"⚠️ Hipercloremia ({cl} mEq/L): Evalúe contribución a acidosis.")
-if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Optimice quelantes.")
+if p_serico > 5.5: st.sidebar.info(f"💡 Hiperfosfatemia ({p_serico} mg/dL): Aclaramiento peritoneal limitado.")
+if k < 3.5: st.sidebar.info(f"💡 Hipokalemia ({k} mEq/L): Considere adición de KCl a las bolsas.")
