@@ -324,7 +324,7 @@ st.divider()
 
 st.markdown("""
     <div style='background-color: #6a6e5a; color: #ffffff; padding: 25px; border-radius: 10px; margin-top: 20px; margin-bottom: 20px;'>
-        <h3 style='color: #ffffff; margin-bottom: 15px;'>⚠️ **Descargo de Responsabilidad:**</h3>
+        <h3 style='color: #ffffff; margin-bottom: 15px;'>⚠️ Descargo de Responsabilidad:</h3>
         <ul style='list-style-type: disc; padding-left: 20px;'>
             <li style='margin-bottom: 10px;'>Esta herramienta tiene fines <b>exclusivamente educativos e informativos</b>. No sustituye el <b>juicio clínico de profesionales de la salud</b>.</li>
             <li style='margin-bottom: 10px;'>Las decisiones relacionadas con el tratamiento deben ser tomadas únicamente por <b>personal médico calificado</b>, basándose en una <b>evaluación integral del paciente</b> y en los <b>lineamientos de su institución</b>.</li>
