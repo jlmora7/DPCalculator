@@ -77,6 +77,39 @@ fk.elements.volDrenado.value = "8"; fk.elements.ureaD.value = "40"; fk.elements.
 fk.elements.volDrenado.dispatchEvent(new w.Event("input", { bubbles: true }));
 ok(/Kt\/V/.test($("ade").textContent), "adecuación calculada");
 
+// En LRA no hay perfil de transporte: no deben verse los mensajes de modalidad del selector oculto del ERC
+set("escenario", "ERC"); set("conocePet", false); set("transporteSel", "Alto (Rápido)");
+ok(!$("dpaMsg").hidden && !$("dpcaMsg").hidden, "ERC rápido: mensajes de modalidad");
+set("escenario", "LRA");
+ok($("dpaMsg").hidden && $("dpcaMsg").hidden, "LRA: sin mensajes de modalidad (como app.py)");
+
+// Ajuste a mano, como en Streamlit: se respeta mientras el sugerido no cambie; si cambia, vuelve al sugerido
+set("k", 4.5); $("reset").click();
+set("dwell", 150); set("na", 141);
+ok(n("oD") === 150, "estancia escrita a mano se respeta si el sugerido no cambia");
+set("k", 6.5);
+ok(n("oD") === 60, "estancia escrita a mano se reemplaza si cambia el sugerido (urgencia)");
+set("volCiclo", 2000); set("tipo", "Pediátrico");
+ok(f.elements.volCiclo.value === "387", `el volumen del adulto no pasa al niño (${f.elements.volCiclo.value})`);
+set("tipo", "Adulto");
+set("urea", 80); set("bun", 30);
+ok(f.elements.urea.value === "64", "la urea se recalcula si cambia el BUN");
+
+// Un campo vacío no se toma como 0 (pH vacío daba "urgencia")
+const res = w.document.querySelector(".res");
+set("ph", "");
+ok(res.hidden && /pH/.test($("faltan").textContent), "pH vacío: se pide el dato");
+set("ph", 7.35);
+ok(!res.hidden && $("faltan").hidden, "pH de nuevo: hay indicación");
+set("escenario", "ERC"); set("conocePet", true); set("dpCr", "");
+ok(res.hidden && /D\/P/.test($("faltan").textContent) && $("petOut").textContent === "", "D/P vacío: se pide el dato");
+set("dpCr", 0.7); set("escenario", "LRA");
+set("tHoras", "");
+ok(res.hidden && /tiempo de terapia/.test($("faltan").textContent), "horas vacías: se pide el dato");
+// Horas enteras, como el campo de app.py
+set("tHoras", 9.5);
+ok(!res.hidden && n("oT") === 9 && /Tiempo de Terapia: 9 horas/.test($("nota").textContent), "horas enteras");
+
 // Sin almacenamiento
 ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(readFileSync(join(web, "app.js"), "utf8")), "sin almacenamiento ni envíos");
 

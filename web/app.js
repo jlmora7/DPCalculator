@@ -4,11 +4,21 @@ import * as C from "./calc.js";
 const f = document.getElementById("f");
 const fk = document.getElementById("fk");
 const $ = (id) => document.getElementById(id);
-const tocados = new Set(); // campos del ajuste fino o la urea que el usuario cambió a mano
+// Campos que el médico puede escribir a mano (ajuste fino y urea). Como en app.py (Streamlit),
+// el valor escrito a mano se conserva mientras su valor sugerido no cambie; si el sugerido
+// cambia (por ejemplo, al pasar de adulto a pediátrico), el campo vuelve al nuevo sugerido.
+const tocados = new Map(); // campo → clave del sugerido que había cuando se escribió a mano
+const claves = new Map();  // campo → clave del último valor sugerido
 
+const leer = (form, name) => parseFloat(form.elements[name].value); // NaN si está vacío
 const num = (form, name) => {
-  const v = parseFloat(form.elements[name].value);
+  const v = leer(form, name);
   return Number.isFinite(v) ? v : 0;
+};
+const NOMBRES = {
+  peso: "peso", talla: "talla", edad: "edad", na: "sodio", k: "potasio", bun: "BUN", ph: "pH",
+  hco3: "HCO₃", glucosa: "glucosa", dpCr: "D/P de creatinina",
+  volCiclo: "volumen por ciclo", tHoras: "tiempo de terapia", dwell: "estancia",
 };
 const val = (name) => {
   const el = f.elements[name];
@@ -45,28 +55,60 @@ function leerPaciente() {
   };
 }
 
+// Pone el valor sugerido, salvo que el usuario lo haya cambiado y el sugerido siga igual.
+function sincronizar(name, valor, clave = valor) {
+  if (tocados.has(name) && tocados.get(name) !== clave) tocados.delete(name);
+  claves.set(name, clave);
+  if (!tocados.has(name)) f.elements[name].value = valor;
+}
+
+// Un campo vacío no se toma como 0 (pH o HCO₃ vacíos darían "urgencia"): se pide el dato.
+function faltantes(campos) {
+  return campos.filter((n) => !Number.isFinite(leer(f, n)));
+}
+function requeridos() {
+  const r = ["peso", "talla", "na", "k", "bun", "ph", "hco3", "glucosa"];
+  if (val("tipo") === "Adulto" && val("sexo") === "Masculino") r.push("edad"); // solo Watson del hombre usa la edad
+  if (val("escenario") === "ERC" && val("conocePet")) r.push("dpCr");
+  return r;
+}
+function sinIndicacion(texto) {
+  $("faltan").textContent = texto;
+  $("faltan").hidden = false;
+  document.querySelector(".res").hidden = true;
+  $("avisos").replaceChildren();
+}
+const textoFaltan = (campos) => `Faltan datos para calcular: ${campos.map((n) => NOMBRES[n]).join(", ")}.`;
+
 function render() {
   visibilidad();
-  if (!tocados.has("urea")) f.elements.urea.value = Math.floor(num(f, "bun") * 2.14);
-  f.elements.volCiclo.step = val("tipo") === "Adulto" ? 100 : 10;
+  sincronizar("urea", Math.floor(num(f, "bun") * 2.14));
+  const paso = val("tipo") === "Adulto" ? 100 : 10;
+  f.elements.volCiclo.step = paso;
 
   const p = leerPaciente();
-  const ok = p.peso > 0 && p.talla > 0;
-  document.querySelector(".res").hidden = !ok;
-  if (!ok) return;
-
-  const s = C.sugerencia(p);
-  if (!tocados.has("volCiclo")) f.elements.volCiclo.value = s.volSugerido;
-  if (!tocados.has("tHoras")) f.elements.tHoras.value = s.tHoras;
-  if (!tocados.has("dwell")) f.elements.dwell.value = s.dwell;
-
-  $("petOut").textContent = p.escenario === "ERC" && val("conocePet") ? `Perfil de transporte: ${p.transporte}` : "";
+  const petValido = p.escenario === "ERC" && val("conocePet") && Number.isFinite(leer(f, "dpCr"));
+  $("petOut").textContent = petValido ? `Perfil de transporte: ${p.transporte}` : "";
   $("vexusOut").textContent = p.vexus !== null ? `VExUS grado ${p.vexus}. Estado: ${p.volemia}.` : "";
 
+  let faltan = faltantes(requeridos());
+  if (faltan.length) return sinIndicacion(textoFaltan(faltan));
+  if (!(p.peso > 0 && p.talla > 0)) return sinIndicacion("El peso y la talla deben ser mayores de 0.");
+
+  const s = C.sugerencia(p);
+  sincronizar("volCiclo", s.volSugerido, `${s.volSugerido}|${paso}`);
+  sincronizar("tHoras", s.tHoras);
+  sincronizar("dwell", s.dwell);
+  faltan = faltantes(["volCiclo", "tHoras", "dwell"]);
+  if (faltan.length) return sinIndicacion(textoFaltan(faltan));
+  $("faltan").hidden = true;
+  document.querySelector(".res").hidden = false;
+
+  // Enteros y con los mismos límites que los campos de app.py.
   const aj = {
-    volCiclo: num(f, "volCiclo"),
-    tHoras: Math.min(24, Math.max(1, num(f, "tHoras"))),
-    dwell: Math.max(30, num(f, "dwell")),
+    volCiclo: Math.trunc(num(f, "volCiclo")),
+    tHoras: Math.min(24, Math.max(1, Math.trunc(num(f, "tHoras")))),
+    dwell: Math.max(30, Math.trunc(num(f, "dwell"))),
   };
   const r = C.prescripcion(p, s, aj);
 
@@ -78,7 +120,8 @@ function render() {
     $("avisos").append(el);
   });
 
-  const alto = p.transporte === "Alto (Rápido)", lento = p.transporte === "Bajo (Lento)";
+  // s.transporte: en LRA es "Desconocido (Agudo)", aunque el selector oculto del ERC tenga otro valor.
+  const alto = s.transporte === "Alto (Rápido)", lento = s.transporte === "Bajo (Lento)";
   msg("dpaMsg", alto ? ["ok", "Modalidad de elección: la DPA con ciclos cortos es ideal para el transportador rápido."]
     : lento ? ["warn", "En transportadores lentos la DPA puede dar infradiálisis: considera estancias muy largas o DPCA."] : null);
   msg("dpcaMsg", alto ? ["err", "Modalidad subóptima: riesgo muy alto de falla de ultrafiltración por reabsorción diurna. Requiere icodextrina."]
@@ -166,7 +209,8 @@ f.addEventListener("change", (e) => {
   }
 });
 f.addEventListener("input", (e) => {
-  if (["volCiclo", "tHoras", "dwell", "urea"].includes(e.target.name)) tocados.add(e.target.name);
+  const n = e.target.name;
+  if (claves.has(n)) tocados.set(n, claves.get(n));
   render();
 });
 f.addEventListener("change", render);

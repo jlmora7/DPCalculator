@@ -129,7 +129,7 @@
           <label>Calcio (mg/dL)<input name="ca" type="number" inputmode="decimal" step="0.1" value="9.0"></label>
           <label>Magnesio (mg/dL)<input name="mg" type="number" inputmode="decimal" step="0.1" value="2.0"></label>
         </div>
-        <p class="nota">La urea se calcula sola desde el BUN (× 2.14) hasta que la cambies tú.</p>
+        <p class="nota">La urea se calcula sola desde el BUN (× 2.14). Si la escribes tú, se respeta hasta que cambies el BUN.</p>
       </fieldset>
 
       <fieldset>
@@ -139,10 +139,13 @@
           <label>Tiempo de terapia (h)<input name="tHoras" type="number" inputmode="numeric" min="1" max="24" step="1"></label>
           <label>Estancia (min)<input name="dwell" type="number" inputmode="numeric" min="30" step="10"></label>
         </div>
+        <p class="nota">Un valor que escribas aquí se respeta mientras no cambie el sugerido; si cambias datos que modifican la sugerencia (población, escenario, urgencia…), el campo vuelve al nuevo valor sugerido.</p>
         <button type="button" id="reset" class="sec">Volver a los valores sugeridos</button>
         <div id="avisos" aria-live="polite"></div>
       </fieldset>
     </form>
+
+    <p id="faltan" class="warn" role="status" hidden></p>
 
     <section class="res" aria-labelledby="resT">
       <h2 id="resT">Indicación</h2>

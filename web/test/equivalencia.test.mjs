@@ -12,8 +12,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
 const harness = process.argv[2] || join(here, "fake_st.py");
 
+// mulberry32: generador de 32 bits exacto en JS (Math.imul). El LCG anterior multiplicaba por
+// encima de 2^53, perdía precisión y entraba en un ciclo corto: solo ~770 de los 3000 casos eran distintos.
 let seed = 12345;
-const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const rnd = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const num = (lo, hi, dec = 1) => +(lo + rnd() * (hi - lo)).toFixed(dec);
 
@@ -124,6 +131,7 @@ casos.forEach((c, i) => {
   if (String(j.s.urgencia) !== String(v.urgencia).toLowerCase()) fallo(i, "urgencia", j.s.urgencia, v.urgencia);
   if (String(j.s.icodextrina) !== String(v.icodextrina_recomendada).toLowerCase()) fallo(i, "icodextrina", j.s.icodextrina, v.icodextrina_recomendada);
   if (j.vexus !== null && j.vexus !== v.vexus_grade) fallo(i, "vexus", j.vexus, v.vexus_grade);
+  if (Boolean(j.a) !== (v.ktv_p != null)) fallo(i, "adecuación calculada", Boolean(j.a), v.ktv_p != null);
   if (j.a) {
     for (const [k, val] of [["ktv_p", j.a.ktvP], ["ktv_r", j.a.ktvR], ["ccr_p", j.a.ccrP], ["ccr_r", j.a.ccrR], ["uf_neta", j.a.ufNeta]])
       if (!close(val, Number(v[k]))) fallo(i, k, val, v[k]);
@@ -133,5 +141,7 @@ casos.forEach((c, i) => {
   if (pyAvisos !== j.r.avisos.length) fallo(i, "avisos", j.r.avisos.length, pyAvisos);
 });
 
-console.log(fallos === 0 ? `OK: ${N} casos idénticos a app.py` : `FALLOS: ${fallos}`);
+const distintos = new Set(casos.map((c) => JSON.stringify(c))).size;
+if (distintos < N) fallo("-", "casos distintos", distintos, N);
+console.log(fallos === 0 ? `OK: ${N} casos distintos, idénticos a app.py` : `FALLOS: ${fallos}`);
 process.exit(fallos === 0 ? 0 : 1);
