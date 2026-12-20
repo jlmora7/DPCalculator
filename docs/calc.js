@@ -1,7 +1,7 @@
 // Motor de cálculo de PD Prescriber Pro (versión web).
 // Traducción fiel de la lógica de app.py (Streamlit). Funciones puras, sin DOM,
 // para poder probarlas en Node y reutilizarlas en la futura app móvil.
-// Fuentes de las fórmulas: ver web/FUENTES.md.
+// Fuentes de las fórmulas: ver docs/FUENTES.md.
 
 // Superficie corporal, Du Bois & Du Bois (Arch Intern Med, 1916). Peso kg, talla cm.
 export function ascAdulto(peso, talla) {

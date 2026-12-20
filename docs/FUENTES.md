@@ -1,6 +1,6 @@
 # Fuentes de las fórmulas de PD Prescriber Pro
 
-La versión web (`web/`) reproduce la lógica de `app.py` sin cambios clínicos. Una prueba automática compara las dos versiones en 3000 casos al azar (`web/test/equivalencia.test.mjs`).
+La versión web (`docs/`) reproduce la lógica de `app.py` sin cambios clínicos. Una prueba automática compara las dos versiones en 3000 casos al azar (`docs/test/equivalencia.test.mjs`).
 
 ## Fórmulas con fuente primaria verificada
 

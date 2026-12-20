@@ -1,6 +1,6 @@
-// Compara el motor JS (web/calc.js) contra app.py original ejecutado con un
+// Compara el motor JS (docs/calc.js) contra app.py original ejecutado con un
 // Streamlit simulado, en miles de casos aleatorios. Requiere python3.
-// Uso: node web/test/equivalencia.test.mjs [ruta_harness]
+// Uso: node docs/test/equivalencia.test.mjs [ruta_harness]
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
