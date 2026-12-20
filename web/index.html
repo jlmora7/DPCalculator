@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PD Prescriber Pro</title>
+  <meta name="description" content="Calculadora de apoyo para la prescripción de diálisis peritoneal (DPA y DPCA).">
+  <meta name="theme-color" content="#0e5a70">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PD Prescriber">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>PD Prescriber Pro</h1>
+    <p class="sub">Apoyo para prescribir diálisis peritoneal automatizada (DPA) y manual (DPCA).</p>
+    <p class="aviso-corto">Herramienta de apoyo. No sustituye el juicio clínico. Los datos que escribes no se guardan ni se envían: todo se calcula en tu dispositivo.</p>
+  </header>
+
+  <main>
+    <form id="f" autocomplete="off" novalidate>
+      <fieldset>
+        <legend><span class="n">1</span> Paciente</legend>
+        <div class="seg" role="radiogroup" aria-label="Población">
+          <label><input type="radio" name="tipo" value="Adulto" checked><span>Adulto</span></label>
+          <label><input type="radio" name="tipo" value="Pediátrico"><span>Pediátrico</span></label>
+        </div>
+        <div class="grid">
+          <label>Peso (kg)<input name="peso" type="number" inputmode="decimal" min="0.1" step="0.1" value="70"></label>
+          <label>Talla (cm)<input name="talla" type="number" inputmode="decimal" min="10" step="1" value="170"></label>
+          <label>Edad (años)<input name="edad" type="number" inputmode="numeric" min="0" step="1" value="50"></label>
+          <label>Sexo
+            <select name="sexo"><option>Masculino</option><option>Femenino</option></select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">2</span> Escenario y membrana</legend>
+        <div class="seg" role="radiogroup" aria-label="Contexto clínico">
+          <label><input type="radio" name="escenario" value="LRA" checked><span>LRA (agudo)</span></label>
+          <label><input type="radio" name="escenario" value="ERC"><span>ERC (crónico)</span></label>
+        </div>
+        <div data-si="escenario=LRA">
+          <p class="lbl">Días del catéter</p>
+          <div class="seg" role="radiogroup" aria-label="Días del catéter">
+            <label><input type="radio" name="cateter" value="reciente" checked><span>&lt; 48 h (riesgo de fuga)</span></label>
+            <label><input type="radio" name="cateter" value="maduro"><span>&gt; 48 h (maduro)</span></label>
+          </div>
+        </div>
+        <div data-si="escenario=ERC">
+          <p class="lbl">Diuresis residual</p>
+          <div class="seg" role="radiogroup" aria-label="Diuresis residual">
+            <label><input type="radio" name="diuresisRes" value="si" checked><span>&gt; 100 ml/día</span></label>
+            <label><input type="radio" name="diuresisRes" value="no"><span>Anuria</span></label>
+          </div>
+          <label class="check"><input type="checkbox" name="conocePet"> Conozco el D/P de creatinina a 4 h</label>
+          <div data-si="conocePet">
+            <label>D/P creatinina (4 h)<input name="dpCr" type="number" inputmode="decimal" min="0.1" max="1.1" step="0.01" value="0.65"></label>
+            <p class="ok" id="petOut"></p>
+          </div>
+          <div data-no="conocePet">
+            <label>Perfil de transporte
+              <select name="transporteSel">
+                <option>Promedio Alto</option><option>Promedio Bajo</option><option>Alto (Rápido)</option><option>Bajo (Lento)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">3</span> Volemia</legend>
+        <div class="seg" role="radiogroup" aria-label="Método de evaluación">
+          <label><input type="radio" name="metodo" value="pocus" checked><span>POCUS (VExUS + LUS)</span></label>
+          <label><input type="radio" name="metodo" value="clinico"><span>Examen físico</span></label>
+        </div>
+        <div data-si="metodo=pocus">
+          <label>Ultrasonido pulmonar
+            <select name="lus">
+              <option value="0">Líneas A (patrón seco)</option>
+              <option value="1">Líneas B focales (&lt; 3 por espacio)</option>
+              <option value="2">Líneas B difusas (≥ 3 bilaterales)</option>
+              <option value="3">Líneas B difusas + derrame pleural</option>
+            </select>
+          </label>
+          <label>Diámetro de la VCI
+            <select name="vci">
+              <option value="0">&lt; 2 cm (VExUS 0)</option>
+              <option value="1">≥ 2 cm (plétora)</option>
+            </select>
+          </label>
+          <div data-si="vci=1" class="grid">
+            <label>Vena hepática
+              <select name="hep"><option value="0">Normal (S &gt; D)</option><option value="1">Leve (S &lt; D)</option><option value="2">Grave (onda S invertida)</option></select>
+            </label>
+            <label>Vena porta
+              <select name="port"><option value="0">Normal (&lt; 30 %)</option><option value="1">Leve (30–49 %)</option><option value="2">Grave (≥ 50 %)</option></select>
+            </label>
+            <label>Vena intrarrenal
+              <select name="ren"><option value="0">Normal (continuo)</option><option value="1">Leve (bifásico discontinuo)</option><option value="2">Grave (monofásico diastólico)</option></select>
+            </label>
+          </div>
+          <p class="info" id="vexusOut"></p>
+        </div>
+        <div data-si="metodo=clinico">
+          <label>Severidad de la sobrecarga
+            <select name="sev"><option>Euvolémico</option><option>Leve</option><option>Moderada</option><option>Severa</option></select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">4</span> Laboratorio</legend>
+        <div class="grid g3">
+          <label>Sodio (mEq/L)<input name="na" type="number" inputmode="decimal" step="1" value="140"></label>
+          <label>Potasio (mEq/L)<input name="k" type="number" inputmode="decimal" step="0.1" value="4.5"></label>
+          <label>Cloro (mEq/L)<input name="cl" type="number" inputmode="decimal" step="1" value="100"></label>
+          <label>BUN (mg/dL)<input name="bun" type="number" inputmode="decimal" step="1" value="25"></label>
+          <label>Urea (mg/dL)<input name="urea" type="number" inputmode="decimal" step="1" value="53"></label>
+          <label>Creatinina (mg/dL)<input name="cr" type="number" inputmode="decimal" step="0.1" value="3.0"></label>
+          <label>pH<input name="ph" type="number" inputmode="decimal" step="0.01" value="7.35"></label>
+          <label>HCO₃ (mEq/L)<input name="hco3" type="number" inputmode="decimal" step="0.1" value="20"></label>
+          <label>Fósforo (mg/dL)<input name="p" type="number" inputmode="decimal" step="0.1" value="4.0"></label>
+          <label>Glucosa (mg/dL)<input name="glucosa" type="number" inputmode="decimal" step="1" value="110"></label>
+          <label>Calcio (mg/dL)<input name="ca" type="number" inputmode="decimal" step="0.1" value="9.0"></label>
+          <label>Magnesio (mg/dL)<input name="mg" type="number" inputmode="decimal" step="0.1" value="2.0"></label>
+        </div>
+        <p class="nota">La urea se calcula sola desde el BUN (× 2.14) hasta que la cambies tú.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">5</span> Ajuste fino (juicio clínico)</legend>
+        <div class="grid g3">
+          <label>Volumen por ciclo (ml)<input name="volCiclo" type="number" inputmode="numeric" step="100"></label>
+          <label>Tiempo de terapia (h)<input name="tHoras" type="number" inputmode="numeric" min="1" max="24" step="1"></label>
+          <label>Estancia (min)<input name="dwell" type="number" inputmode="numeric" min="30" step="10"></label>
+        </div>
+        <button type="button" id="reset" class="sec">Volver a los valores sugeridos</button>
+        <div id="avisos" aria-live="polite"></div>
+      </fieldset>
+    </form>
+
+    <section class="res" aria-labelledby="resT">
+      <h2 id="resT">Indicación</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="dpa">DPA (cicladora)</button>
+        <button role="tab" aria-selected="false" data-tab="dpca">DPCA (manual)</button>
+        <button role="tab" aria-selected="false" data-tab="ade">Adecuación</button>
+      </div>
+
+      <div class="panel" data-panel="dpa">
+        <p id="dpaMsg"></p>
+        <dl class="cifras">
+          <div><dt>Tiempo de terapia</dt><dd id="oT"></dd></div>
+          <div><dt>Ciclos</dt><dd id="oC"></dd></div>
+          <div><dt>Volumen total</dt><dd id="oVT"></dd></div>
+          <div><dt>Llenado por ciclo</dt><dd id="oV"></dd></div>
+          <div><dt>Estancia</dt><dd id="oD"></dd></div>
+        </dl>
+        <p><b>Solución en ciclos:</b> <span id="oSol"></span></p>
+        <p><b>Última infusión:</b> <span id="oLast"></span></p>
+      </div>
+
+      <div class="panel" data-panel="dpca" hidden>
+        <p id="dpcaMsg"></p>
+        <dl class="cifras">
+          <div><dt>Recambios</dt><dd id="oR"></dd></div>
+          <div><dt>Volumen por bolsa</dt><dd id="oVB"></dd></div>
+        </dl>
+        <p id="oDwellD" class="info"></p>
+        <p id="oTope"></p>
+        <p><b>Solución diurna:</b> <span id="oSolD"></span></p>
+        <p><b>Solución nocturna:</b> <span id="oSolN"></span></p>
+      </div>
+
+      <div class="panel" data-panel="ade" hidden>
+        <form id="fk" autocomplete="off" class="grid" novalidate>
+          <label>Drenado peritoneal 24 h (L)<input name="volDrenado" type="number" inputmode="decimal" step="0.1" value="0"></label>
+          <label>Diuresis residual 24 h (L)<input name="diuresis" type="number" inputmode="decimal" step="0.1" value="0"></label>
+          <label>Urea en dializado (mg/dL)<input name="ureaD" type="number" inputmode="decimal" value="0"></label>
+          <label>Creatinina en dializado (mg/dL)<input name="crD" type="number" inputmode="decimal" value="0"></label>
+          <label>Urea en orina (mg/dL)<input name="ureaO" type="number" inputmode="decimal" value="0"></label>
+          <label>Creatinina en orina (mg/dL)<input name="crO" type="number" inputmode="decimal" value="0"></label>
+        </form>
+        <dl class="cifras" id="ade"></dl>
+        <p class="nota">Usa la misma unidad de urea en plasma, dializado y orina. La UF neta resta el volumen total de la DPA.</p>
+      </div>
+
+      <h2>Nota para el expediente</h2>
+      <pre id="nota"></pre>
+      <button type="button" id="copiar">Copiar nota</button>
+      <span id="copiado" class="nota" aria-live="polite"></span>
+    </section>
+
+    <aside class="descargo">
+      <h2>Descargo de responsabilidad</h2>
+      <ul>
+        <li>Herramienta con fines exclusivamente educativos e informativos. No sustituye el juicio clínico de profesionales de la salud.</li>
+        <li>Las decisiones de tratamiento corresponden a personal médico calificado, con base en una evaluación integral del paciente y en los lineamientos de su institución.</li>
+        <li>No uses esta calculadora como única referencia. Verifica siempre los resultados y considera el contexto clínico completo.</li>
+        <li>Los autores declinan toda responsabilidad por el uso inapropiado de esta herramienta o por las consecuencias de su aplicación.</li>
+      </ul>
+      <p>Fórmulas y sus fuentes: <a href="FUENTES.md">FUENTES.md</a>.</p>
+    </aside>
+  </main>
+
+  <footer>© 2026 PD Prescriber Pro · Creado por José Luis Mora Loján</footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
