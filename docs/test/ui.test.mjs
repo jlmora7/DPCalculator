@@ -110,6 +110,67 @@ ok(res.hidden && /tiempo de terapia/.test($("faltan").textContent), "horas vací
 set("tHoras", 9.5);
 ok(!res.hidden && n("oT") === 9 && /Tiempo de Terapia: 9 horas/.test($("nota").textContent), "horas enteras");
 
+// --- Mejoras visuales ---
+set("tipo", "Adulto"); set("escenario", "LRA"); set("cateter", "reciente");
+set("k", 4.5); set("ph", 7.35); set("hco3", 20); set("bun", 25); $("reset").click();
+ok(!$("resumen").hidden, "resumen visible");
+ok($("rV").textContent === $("oV").textContent.replace(/ ml$/, ""), "resumen = volumen por ciclo");
+ok($("rC").textContent === $("oC").textContent, "resumen = ciclos");
+const segs = $("linea").children.length, ciclos = n("oC");
+ok(segs === 2 * ciclos || segs === 2 * ciclos + 1, `línea de tiempo ${segs} segmentos para ${ciclos} ciclos`);
+ok($("urg").hidden, "sin urgencia con K 4.5");
+set("k", 6.4);
+ok(!$("urg").hidden && /K 6\.4/.test($("urg").textContent), "urgencia muestra el motivo");
+ok(n("oT") === 16, "urgencia aplica 16 h");
+set("k", 4.5);
+const dz = w.document.querySelector('.desliz[data-par="dwell"]');
+dz.value = "150"; dz.dispatchEvent(new w.Event("input", { bubbles: true }));
+ok(f.elements.dwell.value === "150" && n("oD") === 150, "deslizador cambia la estancia");
+ok(Number(w.document.querySelector('.desliz[data-par="tHoras"]').value) === n("oT"), "deslizador de horas sincronizado");
+set("escenario", "ERC");
+ok($("urg").hidden, "urgencia solo en LRA");
+set("vci", "1"); set("hep", "2"); set("port", "2");
+ok($("vexus").dataset.grado === "3" && !$("vexus").hidden, "escala VExUS grado 3");
+set("metodo", "clinico");
+ok($("vexus").hidden, "escala VExUS oculta sin POCUS");
+const fk2 = $("fk");
+fk2.elements.volDrenado.value = "10"; fk2.elements.ureaD.value = "45"; fk2.elements.diuresis.value = "0";
+fk2.elements.volDrenado.dispatchEvent(new w.Event("input", { bubbles: true }));
+ok(!$("ktv").hidden && /1\.7/.test($("ktv").textContent), "meta de Kt/V visible");
+fk2.elements.volDrenado.value = "0"; fk2.elements.volDrenado.dispatchEvent(new w.Event("input", { bubbles: true }));
+ok($("ktv").hidden, "meta de Kt/V oculta sin drenado");
+set("peso", "");
+ok($("resumen").hidden, "resumen oculto si faltan datos");
+set("peso", 70);
+
+// --- Revisión final de las mejoras ---
+const kin = (campo, v) => { fk2.elements[campo].value = String(v); fk2.elements[campo].dispatchEvent(new w.Event("input", { bubbles: true })); };
+kin("ureaD", 0); kin("volDrenado", 10);
+ok($("ktv").hidden, "sin urea del dializado no se da veredicto de Kt/V");
+kin("ureaD", 45);
+ok(!$("ktv").hidden, "con drenado y urea del dializado sí hay meta (ERC, adulto)");
+set("escenario", "LRA");
+ok($("ktv").hidden, "la meta de KDOQI (DP crónica) no se muestra en LRA");
+set("escenario", "ERC"); set("tipo", "Pediátrico");
+ok($("ktv").hidden, "la meta de KDOQI del adulto no se muestra en niños");
+set("tipo", "Adulto"); kin("volDrenado", 0);
+set("escenario", "LRA"); set("na", 150); set("k", 6.5);
+ok(n("oD") === 90 && /16 h con estancias de 90 min/.test($("urg").textContent), `aviso de urgencia con Na > 145 (${$("urg").textContent})`);
+set("na", 140); set("k", 4.5);
+set("tHoras", 30);
+const dh = w.document.querySelector('.desliz[data-par="tHoras"]');
+ok(dh.max === "24" && dh.value === "24" && n("oT") === 24, "el deslizador de horas no pasa de 24");
+$("reset").click();
+set("k", 7); set("ph", "");
+ok($("urg").hidden, "sin datos completos no queda un aviso de urgencia viejo");
+set("ph", 7.35); set("k", 4.5);
+set("bun", 70.4);
+ok(/BUN 70\.4 \(> 70\)/.test($("urg").textContent), "el aviso muestra el valor sin redondear");
+set("bun", 25);
+set("tHoras", 2); set("dwell", 90);
+ok(/^1 ciclo de 90 min/.test($("linea").getAttribute("aria-label")), "singular en la barra de la sesión");
+$("reset").click();
+
 // Sin almacenamiento
 ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(readFileSync(join(web, "app.js"), "utf8")), "sin almacenamiento ni envíos");
 

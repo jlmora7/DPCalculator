@@ -76,6 +76,8 @@ function sinIndicacion(texto) {
   $("faltan").textContent = texto;
   $("faltan").hidden = false;
   document.querySelector(".res").hidden = true;
+  $("resumen").hidden = true;
+  $("urg").hidden = true; // sin datos completos no se sabe si hay urgencia
   $("avisos").replaceChildren();
 }
 const textoFaltan = (campos) => `Faltan datos para calcular: ${campos.map((n) => NOMBRES[n]).join(", ")}.`;
@@ -90,6 +92,8 @@ function render() {
   const petValido = p.escenario === "ERC" && val("conocePet") && Number.isFinite(leer(f, "dpCr"));
   $("petOut").textContent = petValido ? `Perfil de transporte: ${p.transporte}` : "";
   $("vexusOut").textContent = p.vexus !== null ? `VExUS grado ${p.vexus}. Estado: ${p.volemia}.` : "";
+  $("vexus").hidden = p.vexus === null;
+  if (p.vexus !== null) $("vexus").dataset.grado = p.vexus;
 
   let faltan = faltantes(requeridos());
   if (faltan.length) return sinIndicacion(textoFaltan(faltan));
@@ -103,6 +107,7 @@ function render() {
   if (faltan.length) return sinIndicacion(textoFaltan(faltan));
   $("faltan").hidden = true;
   document.querySelector(".res").hidden = false;
+  $("resumen").hidden = false;
 
   // Enteros y con los mismos límites que los campos de app.py.
   const aj = {
@@ -111,6 +116,13 @@ function render() {
     dwell: Math.max(30, Math.trunc(num(f, "dwell"))),
   };
   const r = C.prescripcion(p, s, aj);
+  sincronizarDeslizadores(p.tipo === "Adulto", aj);
+  urgencia(p, s);
+  $("rV").textContent = fmt(aj.volCiclo);
+  $("rC").textContent = fmt(r.ciclos);
+  $("rT").textContent = fmt(aj.tHoras);
+  $("rVT").textContent = fmt(r.volTotal);
+  lineaTiempo(aj, r);
 
   $("avisos").innerHTML = "";
   r.avisos.forEach((a) => {
@@ -155,8 +167,77 @@ function render() {
        <div><dt>Aclaramiento de creatinina (L/sem/1.73 m²)</dt><dd>${fmt(a.ccrTotal, 1)}</dd></div>
        <div><dt>Ultrafiltración neta</dt><dd>${fmt(a.ufNeta)} ml</dd></div>`
     : "<div><dt>Faltan urea o creatinina séricas</dt><dd>—</dd></div>";
+  // La meta de KDOQI 2006 es para la DP crónica del adulto: no se muestra en LRA ni en niños.
+  // Tampoco sin urea del dializado, para no dar "por debajo de la meta" con datos a medias.
+  const metaAplica = p.escenario === "ERC" && p.tipo === "Adulto" && k.volDrenado > 0 && k.ureaD > 0;
+  metaKtv(a && metaAplica ? a.ktvTotal : null);
 
   $("nota").textContent = nota(p, s, r, aj);
+}
+
+// La urgencia la decide calc.js (s.urgencia) y solo cambia la pauta en LRA. Horas y estancia salen
+// de la sugerencia: con Na > 145 la estancia mínima es 90 min, no 60.
+// Los valores se muestran como se escribieron: redondeados podían leerse "BUN 70 (> 70)".
+const dato = (x) => x.toLocaleString("es-MX", { maximumFractionDigits: 3 });
+function urgencia(p, s) {
+  const motivos = [];
+  if (p.k >= 6) motivos.push(`K ${dato(p.k)} (≥ 6)`);
+  if (p.ph < 7.2) motivos.push(`pH ${dato(p.ph)} (< 7.20)`);
+  if (p.hco3 < 15) motivos.push(`HCO₃ ${dato(p.hco3)} (< 15)`);
+  if (p.bun > 70) motivos.push(`BUN ${dato(p.bun)} (> 70)`);
+  const ver = p.escenario === "LRA" && s.urgencia;
+  $("urg").hidden = !ver;
+  $("urg").textContent = ver ? `Criterios de urgencia de la app: ${motivos.join(", ")}. La sugerencia pasa a ${s.tHoras} h con estancias de ${s.dwell} min.` : "";
+}
+
+// Los deslizadores muestran el valor que entra al cálculo (aj): horas enteras de 1 a 24 y
+// estancia ≥ 30 min. Así el de horas no crece más allá de 24 aunque se escriba 30 en el campo.
+const DESLIZ = [...document.querySelectorAll(".desliz")];
+function sincronizarDeslizadores(adulto, aj) {
+  for (const d of DESLIZ) {
+    if (d.dataset.par === "volCiclo") { d.step = adulto ? 100 : 10; d.min = adulto ? 100 : 50; }
+    const v = aj[d.dataset.par];
+    if (v > Number(d.max)) d.max = String(Math.ceil(v / Number(d.step)) * Number(d.step));
+    d.value = String(v);
+  }
+}
+DESLIZ.forEach((d) => d.addEventListener("input", (e) => {
+  e.stopPropagation(); // el campo numérico dispara su propio evento
+  const campo = f.elements[d.dataset.par];
+  campo.value = d.value;
+  campo.dispatchEvent(new Event("input", { bubbles: true }));
+}));
+
+// Barra de la sesión: cada ciclo es estancia + 20 min de recambio, como en calc.js.
+function lineaTiempo(aj, r) {
+  const total = aj.tHoras * 60;
+  const barra = $("linea");
+  barra.replaceChildren();
+  const seg = (clase, min, titulo) => {
+    const el = document.createElement("span");
+    el.className = clase;
+    el.style.flexGrow = String(min);
+    el.title = titulo;
+    barra.append(el);
+  };
+  for (let i = 0; i < r.ciclos; i++) {
+    seg("est", aj.dwell, `Ciclo ${i + 1}: estancia ${aj.dwell} min`);
+    seg("rec", 20, `Ciclo ${i + 1}: recambio 20 min`);
+  }
+  const libre = total - r.ciclos * (aj.dwell + 20);
+  if (libre > 0) seg("lib", libre, `${libre} min sin ciclo completo`);
+  barra.setAttribute("aria-label", `${r.ciclos} ${r.ciclos === 1 ? "ciclo" : "ciclos"} de ${aj.dwell} min de estancia más 20 min de recambio en ${aj.tHoras} h${libre > 0 ? `; sobran ${libre} min` : ""}.`);
+}
+
+// Meta de adecuación de las guías KDOQI de DP (2006): Kt/V semanal total ≥ 1.7.
+function metaKtv(ktv) {
+  const el = $("ktv");
+  el.hidden = ktv === null;
+  if (ktv === null) return;
+  const max = Math.max(2.5, ktv * 1.1);
+  const ok = ktv >= 1.7;
+  el.innerHTML = `<div class="riel"><span class="relleno ${ok ? "si" : "no"}" style="width:${(ktv / max) * 100}%"></span><span class="objetivo" style="left:${(1.7 / max) * 100}%"></span></div>
+    <p>${ok ? "Cumple" : "Por debajo de"} la meta de Kt/V semanal total ≥ 1.7 (guías KDOQI de adecuación en DP, 2006).</p>`;
 }
 
 function msg(id, m) {

@@ -10,6 +10,7 @@
   --warn-t: #7a4b00; --warn-f: #fff3d6;
   --err-t: #8f1d1d; --err-f: #fde9e9;
   --info-t: #0e4a5c; --info-f: #e4f1f5;
+  --rec: #7fb9c8; /* recambio en la barra de la sesión */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -18,10 +19,15 @@
     --linea: #24404b; --campo: #12252d;
     --ok-t: #a7e3b8; --ok-f: #143222; --warn-t: #ffd68a; --warn-f: #3a2a08;
     --err-t: #ffb3b3; --err-f: #3d1515; --info-t: #a9dcea; --info-f: #12303b;
+    --rec: #2b6878; /* #7fb9c8 casi no se distinguía de la estancia (#6cc3d9): contraste 1.08 */
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Que el resumen fijo de arriba no tape el campo enfocado ni el título al seguir su enlace. */
+  scroll-padding-top: 4rem; scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+}
 body {
   margin: 0; background: var(--fondo); color: var(--tinta);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -90,3 +96,46 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--campo); b
 .descargo a { color: var(--marca); }
 footer { text-align: center; color: var(--suave); font-size: .85rem; padding-bottom: 2rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Resumen fijo arriba: la indicación siempre a la vista mientras se llenan los datos. */
+.resumen {
+  position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  max-width: 40rem; margin: 0 auto .75rem; padding: .45rem .75rem calc(.45rem + 0px);
+  background: var(--marca); color: var(--campo); text-decoration: none; border-radius: 0 0 12px 12px;
+  box-shadow: 0 4px 14px rgba(14, 90, 112, .25);
+}
+.resumen span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.resumen b { font-size: 1.25rem; }
+.resumen small { font-size: .72rem; opacity: .85; }
+@supports (padding-top: env(safe-area-inset-top)) { .resumen { padding-top: calc(.45rem + env(safe-area-inset-top)); } }
+
+.desliz { width: 100%; margin: .5rem 0 0; accent-color: var(--marca); min-height: 28px; }
+
+.vexus { display: flex; align-items: center; gap: .75rem; margin-top: .6rem; padding: .55rem .75rem; border-radius: 8px; background: var(--info-f); color: var(--info-t); }
+.vexus p { margin: 0; font-size: .93rem; }
+.escala { display: flex; gap: 4px; }
+.escala i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; opacity: .5; }
+/* Grado 0: ningún punto lleno; grados 1–3: tantos puntos como el grado. */
+.vexus[data-grado="1"] .escala i:nth-child(-n+1),
+.vexus[data-grado="2"] .escala i:nth-child(-n+2),
+.vexus[data-grado="3"] .escala i:nth-child(-n+3) { background: currentColor; opacity: 1; }
+.vexus[data-grado="2"] { background: var(--warn-f); color: var(--warn-t); }
+.vexus[data-grado="3"] { background: var(--err-f); color: var(--err-t); }
+
+.linea { margin: 1rem 0 0; }
+.linea figcaption { font-size: .85rem; color: var(--suave); margin-bottom: .35rem; }
+.barra { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 1px; background: var(--linea); }
+.barra span { min-width: 2px; }
+.barra .est, .leyenda .est { background: var(--marca); }
+.barra .rec, .leyenda .rec { background: var(--rec); }
+.barra .lib, .leyenda .lib { background: var(--campo); }
+.leyenda { font-size: .78rem; color: var(--suave); margin: .35rem 0 0; }
+.leyenda .k { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -1px; margin-left: .35rem; border: 1px solid var(--linea); }
+
+.meta { margin-top: .5rem; }
+.meta p { font-size: .85rem; color: var(--suave); margin: .35rem 0 0; }
+.riel { position: relative; height: 12px; border-radius: 6px; background: var(--campo); border: 1px solid var(--linea); }
+.relleno { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+.relleno.si { background: #2f8f5b; } .relleno.no { background: #c98a14; }
+.objetivo { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--tinta); }
+@media (prefers-reduced-motion: no-preference) { .relleno { transition: width .25s ease; } }
