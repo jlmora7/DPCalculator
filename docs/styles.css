@@ -10,6 +10,7 @@
   --warn-t: #7a4b00; --warn-f: #fff3d6;
   --err-t: #8f1d1d; --err-f: #fde9e9;
   --info-t: #0e4a5c; --info-f: #e4f1f5;
+  --rec: #7fb9c8; /* recambio en la barra de la sesión */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -18,10 +19,15 @@
     --linea: #24404b; --campo: #12252d;
     --ok-t: #a7e3b8; --ok-f: #143222; --warn-t: #ffd68a; --warn-f: #3a2a08;
     --err-t: #ffb3b3; --err-f: #3d1515; --info-t: #a9dcea; --info-f: #12303b;
+    --rec: #2b6878; /* #7fb9c8 casi no se distinguía de la estancia (#6cc3d9): contraste 1.08 */
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Que el resumen fijo de arriba no tape el campo enfocado ni el título al seguir su enlace. */
+  scroll-padding-top: 4rem; scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+}
 body {
   margin: 0; background: var(--fondo); color: var(--tinta);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -109,10 +115,10 @@ footer { text-align: center; color: var(--suave); font-size: .85rem; padding-bot
 .vexus p { margin: 0; font-size: .93rem; }
 .escala { display: flex; gap: 4px; }
 .escala i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; opacity: .5; }
-.vexus[data-grado="0"] .escala i:nth-child(-n+1),
-.vexus[data-grado="1"] .escala i:nth-child(-n+2),
-.vexus[data-grado="2"] .escala i:nth-child(-n+3),
-.vexus[data-grado="3"] .escala i:nth-child(-n+4) { background: currentColor; opacity: 1; }
+/* Grado 0: ningún punto lleno; grados 1–3: tantos puntos como el grado. */
+.vexus[data-grado="1"] .escala i:nth-child(-n+1),
+.vexus[data-grado="2"] .escala i:nth-child(-n+2),
+.vexus[data-grado="3"] .escala i:nth-child(-n+3) { background: currentColor; opacity: 1; }
 .vexus[data-grado="2"] { background: var(--warn-f); color: var(--warn-t); }
 .vexus[data-grado="3"] { background: var(--err-f); color: var(--err-t); }
 
@@ -121,7 +127,7 @@ footer { text-align: center; color: var(--suave); font-size: .85rem; padding-bot
 .barra { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 1px; background: var(--linea); }
 .barra span { min-width: 2px; }
 .barra .est, .leyenda .est { background: var(--marca); }
-.barra .rec, .leyenda .rec { background: #7fb9c8; }
+.barra .rec, .leyenda .rec { background: var(--rec); }
 .barra .lib, .leyenda .lib { background: var(--campo); }
 .leyenda { font-size: .78rem; color: var(--suave); margin: .35rem 0 0; }
 .leyenda .k { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -1px; margin-left: .35rem; border: 1px solid var(--linea); }

@@ -37,6 +37,7 @@ Son heurísticas razonables, pero ninguna guía las da como fórmula. Conviene d
 
 ## Elementos visuales
 
-- Meta de Kt/V en la pestaña de adecuación: Kt/V semanal total ≥ 1.7, guías KDOQI de adecuación en DP (2006). Las guías ISPD 2020 piden una prescripción centrada en la persona y no fijan un número único; la meta se muestra como referencia.
+- Meta de Kt/V en la pestaña de adecuación: Kt/V semanal total ≥ 1.7, guías KDOQI de adecuación en DP (2006), guía 2 (adultos; en anuria, Kt/V peritoneal ≥ 1.7). Las guías ISPD 2020 piden una prescripción centrada en la persona y no fijan un número único; la meta se muestra como referencia.
+  - Solo se muestra en ERC del adulto y cuando ya hay drenado y urea del dializado. No se muestra en LRA: las guías ISPD de DP en lesión renal aguda (actualización 2020, Perit Dial Int 2021) proponen otra meta (Kt/V semanal de 2.2). Tampoco en niños: una tabla de metas pediátricas (Pediatr Nephrol, 2009) da Kt/V ≥ 1.8; falta confirmarlo en la guía KDOQI pediátrica.
 - La barra de la sesión de DPA solo dibuja los números ya calculados: cada ciclo es estancia + 20 min de recambio.
-- El aviso de criterios de urgencia repite las reglas de la app (K ≥ 6, pH < 7.20, HCO₃ < 15, BUN > 70), que solo cambian la pauta en LRA.
+- El aviso de criterios de urgencia repite las reglas de la app (K ≥ 6, pH < 7.20, HCO₃ < 15, BUN > 70), que solo cambian la pauta en LRA. Las horas y la estancia del aviso salen de la sugerencia (con Na > 145 la estancia es de 90 min, no de 60).

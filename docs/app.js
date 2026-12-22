@@ -77,6 +77,7 @@ function sinIndicacion(texto) {
   $("faltan").hidden = false;
   document.querySelector(".res").hidden = true;
   $("resumen").hidden = true;
+  $("urg").hidden = true; // sin datos completos no se sabe si hay urgencia
   $("avisos").replaceChildren();
 }
 const textoFaltan = (campos) => `Faltan datos para calcular: ${campos.map((n) => NOMBRES[n]).join(", ")}.`;
@@ -115,8 +116,8 @@ function render() {
     dwell: Math.max(30, Math.trunc(num(f, "dwell"))),
   };
   const r = C.prescripcion(p, s, aj);
-  sincronizarDeslizadores(p.tipo === "Adulto");
-  urgencia(p);
+  sincronizarDeslizadores(p.tipo === "Adulto", aj);
+  urgencia(p, s);
   $("rV").textContent = fmt(aj.volCiclo);
   $("rC").textContent = fmt(r.ciclos);
   $("rT").textContent = fmt(aj.tHoras);
@@ -166,28 +167,36 @@ function render() {
        <div><dt>Aclaramiento de creatinina (L/sem/1.73 m²)</dt><dd>${fmt(a.ccrTotal, 1)}</dd></div>
        <div><dt>Ultrafiltración neta</dt><dd>${fmt(a.ufNeta)} ml</dd></div>`
     : "<div><dt>Faltan urea o creatinina séricas</dt><dd>—</dd></div>";
-  metaKtv(a && k.volDrenado > 0 ? a.ktvTotal : null);
+  // La meta de KDOQI 2006 es para la DP crónica del adulto: no se muestra en LRA ni en niños.
+  // Tampoco sin urea del dializado, para no dar "por debajo de la meta" con datos a medias.
+  const metaAplica = p.escenario === "ERC" && p.tipo === "Adulto" && k.volDrenado > 0 && k.ureaD > 0;
+  metaKtv(a && metaAplica ? a.ktvTotal : null);
 
   $("nota").textContent = nota(p, s, r, aj);
 }
 
-// Mismos criterios que calc.js (sugerencia): solo cambian la pauta en LRA.
-function urgencia(p) {
+// La urgencia la decide calc.js (s.urgencia) y solo cambia la pauta en LRA. Horas y estancia salen
+// de la sugerencia: con Na > 145 la estancia mínima es 90 min, no 60.
+// Los valores se muestran como se escribieron: redondeados podían leerse "BUN 70 (> 70)".
+const dato = (x) => x.toLocaleString("es-MX", { maximumFractionDigits: 3 });
+function urgencia(p, s) {
   const motivos = [];
-  if (p.k >= 6) motivos.push(`K ${fmt(p.k, 1)} (≥ 6)`);
-  if (p.ph < 7.2) motivos.push(`pH ${fmt(p.ph, 2)} (< 7.20)`);
-  if (p.hco3 < 15) motivos.push(`HCO₃ ${fmt(p.hco3, 1)} (< 15)`);
-  if (p.bun > 70) motivos.push(`BUN ${fmt(p.bun)} (> 70)`);
-  const ver = p.escenario === "LRA" && motivos.length > 0;
+  if (p.k >= 6) motivos.push(`K ${dato(p.k)} (≥ 6)`);
+  if (p.ph < 7.2) motivos.push(`pH ${dato(p.ph)} (< 7.20)`);
+  if (p.hco3 < 15) motivos.push(`HCO₃ ${dato(p.hco3)} (< 15)`);
+  if (p.bun > 70) motivos.push(`BUN ${dato(p.bun)} (> 70)`);
+  const ver = p.escenario === "LRA" && s.urgencia;
   $("urg").hidden = !ver;
-  $("urg").textContent = ver ? `Criterios de urgencia: ${motivos.join(", ")}. La sugerencia pasa a 16 h con estancias de 60 min.` : "";
+  $("urg").textContent = ver ? `Criterios de urgencia de la app: ${motivos.join(", ")}. La sugerencia pasa a ${s.tHoras} h con estancias de ${s.dwell} min.` : "";
 }
 
+// Los deslizadores muestran el valor que entra al cálculo (aj): horas enteras de 1 a 24 y
+// estancia ≥ 30 min. Así el de horas no crece más allá de 24 aunque se escriba 30 en el campo.
 const DESLIZ = [...document.querySelectorAll(".desliz")];
-function sincronizarDeslizadores(adulto) {
+function sincronizarDeslizadores(adulto, aj) {
   for (const d of DESLIZ) {
     if (d.dataset.par === "volCiclo") { d.step = adulto ? 100 : 10; d.min = adulto ? 100 : 50; }
-    const v = num(f, d.dataset.par);
+    const v = aj[d.dataset.par];
     if (v > Number(d.max)) d.max = String(Math.ceil(v / Number(d.step)) * Number(d.step));
     d.value = String(v);
   }
@@ -217,7 +226,7 @@ function lineaTiempo(aj, r) {
   }
   const libre = total - r.ciclos * (aj.dwell + 20);
   if (libre > 0) seg("lib", libre, `${libre} min sin ciclo completo`);
-  barra.setAttribute("aria-label", `${r.ciclos} ciclos de ${aj.dwell} min de estancia más 20 min de recambio en ${aj.tHoras} h${libre > 0 ? `; sobran ${libre} min` : ""}.`);
+  barra.setAttribute("aria-label", `${r.ciclos} ${r.ciclos === 1 ? "ciclo" : "ciclos"} de ${aj.dwell} min de estancia más 20 min de recambio en ${aj.tHoras} h${libre > 0 ? `; sobran ${libre} min` : ""}.`);
 }
 
 // Meta de adecuación de las guías KDOQI de DP (2006): Kt/V semanal total ≥ 1.7.

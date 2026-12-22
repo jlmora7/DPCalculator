@@ -143,6 +143,34 @@ set("peso", "");
 ok($("resumen").hidden, "resumen oculto si faltan datos");
 set("peso", 70);
 
+// --- Revisión final de las mejoras ---
+const kin = (campo, v) => { fk2.elements[campo].value = String(v); fk2.elements[campo].dispatchEvent(new w.Event("input", { bubbles: true })); };
+kin("ureaD", 0); kin("volDrenado", 10);
+ok($("ktv").hidden, "sin urea del dializado no se da veredicto de Kt/V");
+kin("ureaD", 45);
+ok(!$("ktv").hidden, "con drenado y urea del dializado sí hay meta (ERC, adulto)");
+set("escenario", "LRA");
+ok($("ktv").hidden, "la meta de KDOQI (DP crónica) no se muestra en LRA");
+set("escenario", "ERC"); set("tipo", "Pediátrico");
+ok($("ktv").hidden, "la meta de KDOQI del adulto no se muestra en niños");
+set("tipo", "Adulto"); kin("volDrenado", 0);
+set("escenario", "LRA"); set("na", 150); set("k", 6.5);
+ok(n("oD") === 90 && /16 h con estancias de 90 min/.test($("urg").textContent), `aviso de urgencia con Na > 145 (${$("urg").textContent})`);
+set("na", 140); set("k", 4.5);
+set("tHoras", 30);
+const dh = w.document.querySelector('.desliz[data-par="tHoras"]');
+ok(dh.max === "24" && dh.value === "24" && n("oT") === 24, "el deslizador de horas no pasa de 24");
+$("reset").click();
+set("k", 7); set("ph", "");
+ok($("urg").hidden, "sin datos completos no queda un aviso de urgencia viejo");
+set("ph", 7.35); set("k", 4.5);
+set("bun", 70.4);
+ok(/BUN 70\.4 \(> 70\)/.test($("urg").textContent), "el aviso muestra el valor sin redondear");
+set("bun", 25);
+set("tHoras", 2); set("dwell", 90);
+ok(/^1 ciclo de 90 min/.test($("linea").getAttribute("aria-label")), "singular en la barra de la sesión");
+$("reset").click();
+
 // Sin almacenamiento
 ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(readFileSync(join(web, "app.js"), "utf8")), "sin almacenamiento ni envíos");
 
