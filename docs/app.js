@@ -77,6 +77,7 @@ function sinIndicacion(texto) {
   $("faltan").hidden = false;
   document.querySelector(".res").hidden = true;
   $("resumen").hidden = true;
+  $("heroVacio").hidden = false;
   $("urg").hidden = true; // sin datos completos no se sabe si hay urgencia
   $("avisos").replaceChildren();
 }
@@ -84,6 +85,7 @@ const textoFaltan = (campos) => `Faltan datos para calcular: ${campos.map((n) =>
 
 function render() {
   visibilidad();
+  estadoPasos();
   sincronizar("urea", Math.floor(num(f, "bun") * 2.14));
   const paso = val("tipo") === "Adulto" ? 100 : 10;
   f.elements.volCiclo.step = paso;
@@ -108,6 +110,7 @@ function render() {
   $("faltan").hidden = true;
   document.querySelector(".res").hidden = false;
   $("resumen").hidden = false;
+  $("heroVacio").hidden = true;
 
   // Enteros y con los mismos límites que los campos de app.py.
   const aj = {
@@ -123,6 +126,7 @@ function render() {
   $("rT").textContent = fmt(aj.tHoras);
   $("rVT").textContent = fmt(r.volTotal);
   lineaTiempo(aj, r);
+  dial(aj, r);
 
   $("avisos").innerHTML = "";
   r.avisos.forEach((a) => {
@@ -240,6 +244,100 @@ function metaKtv(ktv) {
     <p>${ok ? "Cumple" : "Por debajo de"} la meta de Kt/V semanal total ≥ 1.7 (guías KDOQI de adecuación en DP, 2006).</p>`;
 }
 
+// --- Pasos guiados ---
+const CAMPOS_PASO = { 1: ["peso", "talla", "edad"], 2: ["dpCr"], 3: [], 4: ["na", "k", "bun", "ph", "hco3", "glucosa"], 5: ["volCiclo", "tHoras", "dwell"] };
+let pasoActual = 1, verTodo = false;
+function mostrarPaso(n) {
+  pasoActual = Math.min(5, Math.max(1, n));
+  document.querySelectorAll("fieldset[data-paso]").forEach((fs) => (fs.hidden = !verTodo && Number(fs.dataset.paso) !== pasoActual));
+  document.querySelectorAll("#pasos [data-ir]").forEach((b) => {
+    if (!verTodo && Number(b.dataset.ir) === pasoActual) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+  });
+}
+function estadoPasos() {
+  const req = new Set([...requeridos(), "volCiclo", "tHoras", "dwell"]);
+  document.querySelectorAll("#pasos [data-ir]").forEach((b) => {
+    const campos = CAMPOS_PASO[b.dataset.ir].filter((c) => req.has(c));
+    const falta = faltantes(campos).length > 0;
+    b.classList.toggle("falta", falta);
+    b.classList.toggle("ok", !falta);
+  });
+}
+document.querySelectorAll("#pasos [data-ir]").forEach((b) => b.addEventListener("click", () => mostrarPaso(Number(b.dataset.ir))));
+document.querySelectorAll("[data-mover]").forEach((b) => b.addEventListener("click", () => {
+  mostrarPaso(pasoActual + Number(b.dataset.mover));
+  document.getElementById("pasos").scrollIntoView?.({ block: "nearest" });
+}));
+$("todo").addEventListener("click", () => {
+  verTodo = !verTodo;
+  $("todo").setAttribute("aria-pressed", String(verTodo));
+  $("todo").textContent = verTodo ? "Ver por pasos" : "Ver todo";
+  mostrarPaso(pasoActual);
+});
+
+// Botones − / + en los datos del paciente, para ajustar sin teclado.
+["peso", "talla", "edad", "dpCr"].forEach((n) => {
+  const campo = f.elements[n];
+  const caja = document.createElement("span");
+  caja.className = "stepper";
+  campo.replaceWith(caja);
+  const boton = (signo) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = signo > 0 ? "+" : "−";
+    b.setAttribute("aria-label", `${signo > 0 ? "Subir" : "Bajar"} ${NOMBRES[n] ?? n}`);
+    b.addEventListener("click", () => {
+      const paso = parseFloat(campo.step) || 1;
+      const dec = (String(campo.step).split(".")[1] || "").length;
+      const nuevo = Math.max(parseFloat(campo.min) || 0, (parseFloat(campo.value) || 0) + signo * paso);
+      campo.value = nuevo.toFixed(dec);
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return b;
+  };
+  caja.append(boton(-1), campo, boton(1));
+});
+
+// Carátula de la cicladora: la vuelta completa es el tiempo de terapia; cada ciclo es estancia + 20 min de recambio.
+const SVGNS = "http://www.w3.org/2000/svg";
+function dial(aj, r) {
+  const svg = $("dial");
+  svg.replaceChildren();
+  const total = aj.tHoras * 60;
+  const circulo = (clase) => {
+    const c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("cx", "120"); c.setAttribute("cy", "120"); c.setAttribute("r", "100");
+    c.setAttribute("class", clase);
+    svg.append(c);
+    return c;
+  };
+  circulo("pista");
+  let t = 0;
+  const arco = (min, clase, titulo) => {
+    const c = circulo(clase);
+    c.setAttribute("pathLength", "1000");
+    const largo = (min / total) * 1000, ini = (t / total) * 1000;
+    c.setAttribute("stroke-dasharray", `${Math.max(0.5, largo - 3)} 1000`);
+    c.setAttribute("stroke-dashoffset", String(-ini));
+    const tt = document.createElementNS(SVGNS, "title"); tt.textContent = titulo; c.append(tt);
+    t += min;
+  };
+  for (let i = 0; i < r.ciclos; i++) {
+    arco(aj.dwell, "est", `Ciclo ${i + 1}: estancia de ${aj.dwell} min`);
+    arco(20, "rec", `Ciclo ${i + 1}: recambio de 20 min`);
+  }
+  for (let h = 0; h < aj.tHoras; h++) {
+    const ang = (h / aj.tHoras) * 2 * Math.PI - Math.PI / 2;
+    const l = document.createElementNS(SVGNS, "line");
+    l.setAttribute("x1", String(120 + 112 * Math.cos(ang))); l.setAttribute("y1", String(120 + 112 * Math.sin(ang)));
+    l.setAttribute("x2", String(120 + 119 * Math.cos(ang))); l.setAttribute("y2", String(120 + 119 * Math.sin(ang)));
+    l.setAttribute("class", "hora");
+    svg.append(l);
+  }
+  svg.setAttribute("aria-label", `${r.ciclos === 1 ? "1 ciclo" : `${r.ciclos} ciclos`} de ${fmt(aj.volCiclo)} ml en ${aj.tHoras} h; ${fmt(r.volTotal)} ml en total.`);
+  $("nivel").style.height = `${Math.min(100, (aj.volCiclo / 3000) * 100)}%`;
+}
+
 function msg(id, m) {
   const el = $(id);
   el.className = m ? m[0] : "";
@@ -321,4 +419,5 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js");
 }
 
+mostrarPaso(1);
 render();

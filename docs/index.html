@@ -5,31 +5,65 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PD Prescriber Pro</title>
   <meta name="description" content="Calculadora de apoyo para la prescripción de diálisis peritoneal (DPA y DPCA).">
-  <meta name="theme-color" content="#0e5a70">
+  <meta name="theme-color" content="#073b47">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="PD Prescriber">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <script src="tema.js"></script>
 </head>
 <body>
-  <header class="top">
-    <h1>PD Prescriber Pro</h1>
-    <p class="sub">Apoyo para prescribir diálisis peritoneal automatizada (DPA) y manual (DPCA).</p>
-    <p class="aviso-corto">Herramienta de apoyo. No sustituye el juicio clínico. Los datos que escribes no se guardan ni se envían: todo se calcula en tu dispositivo.</p>
+  <header class="hero">
+    <div class="hero-in">
+      <div class="marca">
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4C15 16 9 23 9 31a15 15 0 0 0 30 0c0-8-6-15-15-27z" fill="currentColor"/><path d="M17 31h14M24 24v14" stroke="#073b47" stroke-width="4" stroke-linecap="round"/></svg>
+        <div>
+          <h1>PD Prescriber Pro</h1>
+          <p class="sub">Prescripción de diálisis peritoneal, paso a paso.</p>
+        </div>
+      </div>
+      <div class="tema" role="group" aria-label="Apariencia">
+        <button type="button" data-tema="auto">Auto</button>
+        <button type="button" data-tema="claro">Claro</button>
+        <button type="button" data-tema="oscuro">Oscuro</button>
+      </div>
+      <div id="resumen" class="cicladora" hidden>
+        <div class="dial-caja">
+          <svg id="dial" viewBox="0 0 240 240" role="img" aria-label=""></svg>
+          <div class="centro">
+            <div class="cavidad" aria-hidden="true"><span id="nivel"></span></div>
+            <b id="rV"></b><small>ml por ciclo</small>
+          </div>
+        </div>
+        <dl class="chips">
+          <div><dt>ciclos</dt><dd id="rC"></dd></div>
+          <div><dt>horas</dt><dd id="rT"></dd></div>
+          <div><dt>ml en total</dt><dd id="rVT"></dd></div>
+        </dl>
+        <a class="ver" href="#resT">Ver la indicación completa</a>
+      </div>
+      <p id="heroVacio" class="hero-vacio">Completa los datos del paciente para ver la sesión.</p>
+    </div>
+    <p class="aviso-corto">Herramienta de apoyo; no sustituye el juicio clínico. Lo que escribes no se guarda ni se envía: todo se calcula en tu dispositivo.</p>
   </header>
 
-  <a class="resumen" id="resumen" href="#resT" aria-label="Ir a la indicación" hidden>
-    <span><b id="rV"></b><small>ml por ciclo</small></span>
-    <span><b id="rC"></b><small>ciclos</small></span>
-    <span><b id="rT"></b><small>horas</small></span>
-    <span><b id="rVT"></b><small>ml en total</small></span>
-  </a>
+  <nav class="pasos" id="pasos" aria-label="Pasos">
+    <button type="button" data-ir="1" aria-current="step"><i></i>Paciente</button>
+    <button type="button" data-ir="2"><i></i>Escenario</button>
+    <button type="button" data-ir="3"><i></i>Volemia</button>
+    <button type="button" data-ir="4"><i></i>Laboratorio</button>
+    <button type="button" data-ir="5"><i></i>Ajuste</button>
+    <button type="button" id="todo" class="todo" aria-pressed="false">Ver todo</button>
+  </nav>
 
   <main>
     <form id="f" autocomplete="off" novalidate>
-      <fieldset>
+      <fieldset data-paso="1">
         <legend><span class="n">1</span> Paciente</legend>
         <div class="seg" role="radiogroup" aria-label="Población">
           <label><input type="radio" name="tipo" value="Adulto" checked><span>Adulto</span></label>
@@ -43,9 +77,10 @@
             <select name="sexo"><option>Masculino</option><option>Femenino</option></select>
           </label>
         </div>
+              <div class="nav-paso"><span></span><button type="button" data-mover="1">Siguiente</button></div>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-paso="2">
         <legend><span class="n">2</span> Escenario y membrana</legend>
         <div class="seg" role="radiogroup" aria-label="Contexto clínico">
           <label><input type="radio" name="escenario" value="LRA" checked><span>LRA (agudo)</span></label>
@@ -77,9 +112,10 @@
             </label>
           </div>
         </div>
+              <div class="nav-paso"><button type="button" class="sec" data-mover="-1">Anterior</button><button type="button" data-mover="1">Siguiente</button></div>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-paso="3">
         <legend><span class="n">3</span> Volemia</legend>
         <div class="seg" role="radiogroup" aria-label="Método de evaluación">
           <label><input type="radio" name="metodo" value="pocus" checked><span>POCUS (VExUS + LUS)</span></label>
@@ -118,9 +154,10 @@
             <select name="sev"><option>Euvolémico</option><option>Leve</option><option>Moderada</option><option>Severa</option></select>
           </label>
         </div>
+              <div class="nav-paso"><button type="button" class="sec" data-mover="-1">Anterior</button><button type="button" data-mover="1">Siguiente</button></div>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-paso="4">
         <legend><span class="n">4</span> Laboratorio</legend>
         <div class="grid g3">
           <label>Sodio (mEq/L)<input name="na" type="number" inputmode="decimal" step="1" value="140"></label>
@@ -138,9 +175,10 @@
         </div>
         <p id="urg" class="err" hidden></p>
         <p class="nota">La urea se calcula sola desde el BUN (× 2.14). Si la escribes tú, se respeta hasta que cambies el BUN.</p>
+              <div class="nav-paso"><button type="button" class="sec" data-mover="-1">Anterior</button><button type="button" data-mover="1">Siguiente</button></div>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-paso="5">
         <legend><span class="n">5</span> Ajuste fino (juicio clínico)</legend>
         <div class="grid g3">
           <label>Volumen por ciclo (ml)<input name="volCiclo" type="number" inputmode="numeric" step="100">
@@ -153,6 +191,7 @@
         <p class="nota">Un valor que escribas aquí se respeta mientras no cambie el sugerido; si cambias datos que modifican la sugerencia (población, escenario, urgencia…), el campo vuelve al nuevo valor sugerido.</p>
         <button type="button" id="reset" class="sec">Volver a los valores sugeridos</button>
         <div id="avisos" aria-live="polite"></div>
+              <div class="nav-paso"><button type="button" class="sec" data-mover="-1">Anterior</button><a class="boton" href="#resT">Ver la indicación</a></div>
       </fieldset>
     </form>
 

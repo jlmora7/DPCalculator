@@ -171,6 +171,30 @@ set("tHoras", 2); set("dwell", 90);
 ok(/^1 ciclo de 90 min/.test($("linea").getAttribute("aria-label")), "singular en la barra de la sesión");
 $("reset").click();
 
+// --- Pasos guiados y carátula ---
+{
+  const visible = (n) => !w.document.querySelector(`fieldset[data-paso="${n}"]`).hidden;
+  w.document.querySelector('#pasos [data-ir="4"]').click();
+  ok(visible(4) && !visible(1), "ir al paso 4");
+  ok(w.document.querySelector('#pasos [data-ir="4"]').getAttribute("aria-current") === "step", "paso actual marcado");
+  w.document.querySelector('fieldset[data-paso="4"] [data-mover="1"]').click();
+  ok(visible(5), "siguiente lleva al paso 5");
+  $("todo").click();
+  ok([1, 2, 3, 4, 5].every(visible), "ver todo muestra los cinco pasos");
+  $("todo").click();
+  ok(visible(5) && !visible(1), "ver por pasos vuelve al paso actual");
+  ok($("dial").querySelectorAll("circle.est").length === n("oC"), "carátula: un arco de estancia por ciclo");
+  set("k", "");
+  ok(w.document.querySelector('#pasos [data-ir="4"]').classList.contains("falta"), "paso 4 marcado con dato faltante");
+  ok(!$("heroVacio").hidden && $("resumen").hidden, "encabezado pide datos");
+  set("k", 4.5);
+  ok(w.document.querySelector('#pasos [data-ir="4"]').classList.contains("ok") && $("heroVacio").hidden, "paso 4 completo");
+  const st = f.elements.peso.parentElement.querySelectorAll("button");
+  const antes = Number(f.elements.peso.value);
+  st[1].click();
+  ok(Math.abs(Number(f.elements.peso.value) - (antes + 0.1)) < 1e-9, "botón + sube el peso");
+  st[0].click();
+}
 // Sin almacenamiento
 ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(readFileSync(join(web, "app.js"), "utf8")), "sin almacenamiento ni envíos");
 

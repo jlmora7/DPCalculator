@@ -3,8 +3,8 @@
 // Estrategia: responde desde la caché (rápido y sin conexión) y en paralelo pide a la red la
 // versión publicada y la guarda. Así una corrección llega en la siguiente apertura, aunque no se
 // cambie el nombre de la caché (cambiarlo sigue siendo buena práctica en cada versión).
-const CACHE = "pdpro-v2";
-const ARCHIVOS = ["./", "index.html", "styles.css", "app.js", "calc.js", "manifest.webmanifest",
+const CACHE = "pdpro-v3";
+const ARCHIVOS = ["./", "index.html", "styles.css", "app.js", "calc.js", "manifest.webmanifest", "tema.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", (e) => e.waitUntil(
   caches.open(CACHE)
