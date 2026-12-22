@@ -34,3 +34,9 @@ Son heurísticas razonables, pero ninguna guía las da como fórmula. Conviene d
 1. En ERC la estancia diurna de la DPCA sale de la estancia de la DPA (`min(estancia, 240)`). Con un transportador promedio alto da 100 min por recambio con solo 3–4 recambios al día, lo que no corresponde a una DPCA habitual de 4–6 h por recambio.
 2. La ultrafiltración neta resta el volumen total infundido por la DPA aunque el drenado de 24 h venga de una DPCA, y no cuenta la última infusión.
 3. La nota dice "Límite fisiológico de 2L aplicado" aun cuando el volumen no llegó al tope.
+
+## Elementos visuales
+
+- Meta de Kt/V en la pestaña de adecuación: Kt/V semanal total ≥ 1.7, guías KDOQI de adecuación en DP (2006). Las guías ISPD 2020 piden una prescripción centrada en la persona y no fijan un número único; la meta se muestra como referencia.
+- La barra de la sesión de DPA solo dibuja los números ya calculados: cada ciclo es estancia + 20 min de recambio.
+- El aviso de criterios de urgencia repite las reglas de la app (K ≥ 6, pH < 7.20, HCO₃ < 15, BUN > 70), que solo cambian la pauta en LRA.

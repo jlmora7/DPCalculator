@@ -20,6 +20,13 @@
     <p class="aviso-corto">Herramienta de apoyo. No sustituye el juicio clínico. Los datos que escribes no se guardan ni se envían: todo se calcula en tu dispositivo.</p>
   </header>
 
+  <a class="resumen" id="resumen" href="#resT" aria-label="Ir a la indicación" hidden>
+    <span><b id="rV"></b><small>ml por ciclo</small></span>
+    <span><b id="rC"></b><small>ciclos</small></span>
+    <span><b id="rT"></b><small>horas</small></span>
+    <span><b id="rVT"></b><small>ml en total</small></span>
+  </a>
+
   <main>
     <form id="f" autocomplete="off" novalidate>
       <fieldset>
@@ -104,7 +111,7 @@
               <select name="ren"><option value="0">Normal (continuo)</option><option value="1">Leve (bifásico discontinuo)</option><option value="2">Grave (monofásico diastólico)</option></select>
             </label>
           </div>
-          <p class="info" id="vexusOut"></p>
+          <div class="vexus" id="vexus" hidden><div class="escala" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="vexusOut"></p></div>
         </div>
         <div data-si="metodo=clinico">
           <label>Severidad de la sobrecarga
@@ -129,15 +136,19 @@
           <label>Calcio (mg/dL)<input name="ca" type="number" inputmode="decimal" step="0.1" value="9.0"></label>
           <label>Magnesio (mg/dL)<input name="mg" type="number" inputmode="decimal" step="0.1" value="2.0"></label>
         </div>
+        <p id="urg" class="err" hidden></p>
         <p class="nota">La urea se calcula sola desde el BUN (× 2.14). Si la escribes tú, se respeta hasta que cambies el BUN.</p>
       </fieldset>
 
       <fieldset>
         <legend><span class="n">5</span> Ajuste fino (juicio clínico)</legend>
         <div class="grid g3">
-          <label>Volumen por ciclo (ml)<input name="volCiclo" type="number" inputmode="numeric" step="100"></label>
-          <label>Tiempo de terapia (h)<input name="tHoras" type="number" inputmode="numeric" min="1" max="24" step="1"></label>
-          <label>Estancia (min)<input name="dwell" type="number" inputmode="numeric" min="30" step="10"></label>
+          <label>Volumen por ciclo (ml)<input name="volCiclo" type="number" inputmode="numeric" step="100">
+            <input type="range" class="desliz" data-par="volCiclo" min="100" max="3000" step="100" aria-label="Volumen por ciclo"></label>
+          <label>Tiempo de terapia (h)<input name="tHoras" type="number" inputmode="numeric" min="1" max="24" step="1">
+            <input type="range" class="desliz" data-par="tHoras" min="1" max="24" step="1" aria-label="Tiempo de terapia"></label>
+          <label>Estancia (min)<input name="dwell" type="number" inputmode="numeric" min="30" step="10">
+            <input type="range" class="desliz" data-par="dwell" min="30" max="300" step="10" aria-label="Estancia"></label>
         </div>
         <p class="nota">Un valor que escribas aquí se respeta mientras no cambie el sugerido; si cambias datos que modifican la sugerencia (población, escenario, urgencia…), el campo vuelve al nuevo valor sugerido.</p>
         <button type="button" id="reset" class="sec">Volver a los valores sugeridos</button>
@@ -166,6 +177,11 @@
         </dl>
         <p><b>Solución en ciclos:</b> <span id="oSol"></span></p>
         <p><b>Última infusión:</b> <span id="oLast"></span></p>
+        <figure class="linea">
+          <figcaption>Así se reparte la sesión en la cicladora</figcaption>
+          <div id="linea" class="barra" role="img"></div>
+          <p class="leyenda"><span class="k est"></span> estancia <span class="k rec"></span> recambio (llenado y drenaje, 20 min) <span class="k lib"></span> tiempo sin ciclo completo</p>
+        </figure>
       </div>
 
       <div class="panel" data-panel="dpca" hidden>
@@ -190,6 +206,7 @@
           <label>Creatinina en orina (mg/dL)<input name="crO" type="number" inputmode="decimal" value="0"></label>
         </form>
         <dl class="cifras" id="ade"></dl>
+        <div id="ktv" class="meta" hidden></div>
         <p class="nota">Usa la misma unidad de urea en plasma, dializado y orina. La UF neta resta el volumen total de la DPA.</p>
       </div>
 
