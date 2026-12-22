@@ -42,6 +42,7 @@ ok(Number(f.elements.volCiclo.value) === s0.volSugerido, `volCiclo ${f.elements.
 ok(n("oT") === s0.tHoras, "tiempo");
 ok(f.elements.urea.value === "53", "urea desde BUN");
 ok($("nota").textContent.includes("INDICACIÓN DE DIÁLISIS PERITONEAL (Adulto - LRA (Agudo))"), "nota");
+ok(w.document.querySelector('#pasos [data-ir="5"]').classList.contains("ok"), "al abrir, el paso 5 no sale con datos faltantes");
 
 // Urgencia: K 6.5 → 16 h y estancia 60
 set("k", 6.5);
@@ -194,6 +195,17 @@ $("reset").click();
   st[1].click();
   ok(Math.abs(Number(f.elements.peso.value) - (antes + 0.1)) < 1e-9, "botón + sube el peso");
   st[0].click();
+  // Un toque en el texto de la etiqueta enfoca el campo; no debe pulsar el botón −.
+  const pesoAntes = f.elements.peso.value;
+  f.elements.peso.closest("label").click();
+  ok(f.elements.peso.value === pesoAntes && f.elements.peso.labels.length === 1, "la etiqueta del peso apunta al campo, no al botón −");
+  // Las marcas de hora empiezan donde empiezan los arcos (0° en el SVG, que está girado −90°).
+  set("tHoras", 10);
+  const h0 = $("dial").querySelector("line.hora");
+  ok(Number(h0.getAttribute("y1")) === 120 && Number(h0.getAttribute("x1")) > 120, "marca de la hora 0 alineada con el inicio de los arcos");
+  $("reset").click();
+  ok(/paso 4, Laboratorio/.test((set("k", ""), $("faltan").textContent)), "el aviso dice en qué paso falta el dato");
+  set("k", 4.5);
 }
 // Sin almacenamiento
 ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(readFileSync(join(web, "app.js"), "utf8")), "sin almacenamiento ni envíos");

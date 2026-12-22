@@ -81,11 +81,22 @@ function sinIndicacion(texto) {
   $("urg").hidden = true; // sin datos completos no se sabe si hay urgencia
   $("avisos").replaceChildren();
 }
-const textoFaltan = (campos) => `Faltan datos para calcular: ${campos.map((n) => NOMBRES[n]).join(", ")}.`;
+// Dice también en qué paso está cada dato, porque con los pasos guiados ese paso puede estar oculto.
+const textoFaltan = (campos) => {
+  const pasos = [...new Set(campos.map(pasoDe).filter(Boolean))]
+    .map((p) => `paso ${p}, ${document.querySelector(`#pasos [data-ir="${p}"]`).textContent.trim()}`);
+  return `Faltan datos para calcular: ${campos.map((n) => NOMBRES[n]).join(", ")}${pasos.length ? ` (${pasos.join("; ")})` : ""}.`;
+};
 
+// El estado de los pasos se calcula al final: antes de sincronizar, los campos del ajuste fino
+// pueden estar vacíos (al abrir la app) y el paso 5 salía marcado con datos faltantes.
 function render() {
-  visibilidad();
+  calcular();
   estadoPasos();
+}
+
+function calcular() {
+  visibilidad();
   sincronizar("urea", Math.floor(num(f, "bun") * 2.14));
   const paso = val("tipo") === "Adulto" ? 100 : 10;
   f.elements.volCiclo.step = paso;
@@ -246,6 +257,7 @@ function metaKtv(ktv) {
 
 // --- Pasos guiados ---
 const CAMPOS_PASO = { 1: ["peso", "talla", "edad"], 2: ["dpCr"], 3: [], 4: ["na", "k", "bun", "ph", "hco3", "glucosa"], 5: ["volCiclo", "tHoras", "dwell"] };
+const pasoDe = (campo) => Object.keys(CAMPOS_PASO).find((p) => CAMPOS_PASO[p].includes(campo));
 let pasoActual = 1, verTodo = false;
 function mostrarPaso(n) {
   pasoActual = Math.min(5, Math.max(1, n));
@@ -253,6 +265,17 @@ function mostrarPaso(n) {
   document.querySelectorAll("#pasos [data-ir]").forEach((b) => {
     if (!verTodo && Number(b.dataset.ir) === pasoActual) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
   });
+  // Con todo a la vista, Anterior/Siguiente no harían nada visible.
+  document.querySelectorAll(".nav-paso").forEach((nv) => (nv.hidden = verTodo));
+  // En el teléfono la barra se desliza de lado: centra el paso actual para que no quede fuera de la vista.
+  const nav = $("pasos"), activo = nav.querySelector(`[data-ir="${pasoActual}"]`);
+  if (!verTodo && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, activo.offsetLeft - (nav.clientWidth - activo.offsetWidth) / 2);
+}
+// Lleva la vista al inicio del paso (la barra de pasos queda fija arriba: scroll-padding-top).
+function verPaso(enfocar) {
+  const fs = document.querySelector(`fieldset[data-paso="${pasoActual}"]`);
+  fs.scrollIntoView?.({ block: "start" });
+  if (enfocar) { fs.tabIndex = -1; fs.focus?.({ preventScroll: true }); } // el botón pulsado quedó oculto
 }
 function estadoPasos() {
   const req = new Set([...requeridos(), "volCiclo", "tHoras", "dwell"]);
@@ -261,12 +284,17 @@ function estadoPasos() {
     const falta = faltantes(campos).length > 0;
     b.classList.toggle("falta", falta);
     b.classList.toggle("ok", !falta);
+    // El punto de color no lo oye un lector de pantalla: el estado va también en el nombre.
+    if (falta) b.setAttribute("aria-label", `${b.textContent.trim()}: faltan datos`); else b.removeAttribute("aria-label");
   });
 }
-document.querySelectorAll("#pasos [data-ir]").forEach((b) => b.addEventListener("click", () => mostrarPaso(Number(b.dataset.ir))));
+document.querySelectorAll("#pasos [data-ir]").forEach((b) => b.addEventListener("click", () => {
+  mostrarPaso(Number(b.dataset.ir));
+  verPaso(false);
+}));
 document.querySelectorAll("[data-mover]").forEach((b) => b.addEventListener("click", () => {
   mostrarPaso(pasoActual + Number(b.dataset.mover));
-  document.getElementById("pasos").scrollIntoView?.({ block: "nearest" });
+  verPaso(true);
 }));
 $("todo").addEventListener("click", () => {
   verTodo = !verTodo;
@@ -278,6 +306,11 @@ $("todo").addEventListener("click", () => {
 // Botones − / + en los datos del paciente, para ajustar sin teclado.
 ["peso", "talla", "edad", "dpCr"].forEach((n) => {
   const campo = f.elements[n];
+  // La etiqueta debe apuntar al campo: sin "for", su control sería el primer botón (−) y un toque
+  // en el texto de la etiqueta bajaría el valor sin avisar (y el campo se quedaría sin nombre).
+  if (!campo.id) campo.id = `campo-${n}`;
+  const etiqueta = campo.closest("label");
+  if (etiqueta) etiqueta.htmlFor = campo.id;
   const caja = document.createElement("span");
   caja.className = "stepper";
   campo.replaceWith(caja);
@@ -289,7 +322,9 @@ $("todo").addEventListener("click", () => {
     b.addEventListener("click", () => {
       const paso = parseFloat(campo.step) || 1;
       const dec = (String(campo.step).split(".")[1] || "").length;
-      const nuevo = Math.max(parseFloat(campo.min) || 0, (parseFloat(campo.value) || 0) + signo * paso);
+      let nuevo = Math.max(parseFloat(campo.min) || 0, (parseFloat(campo.value) || 0) + signo * paso);
+      const max = parseFloat(campo.max); // D/P de creatinina: 0.10–1.10, como en app.py
+      if (Number.isFinite(max)) nuevo = Math.min(max, nuevo);
       campo.value = nuevo.toFixed(dec);
       campo.dispatchEvent(new Event("input", { bubbles: true }));
     });
@@ -327,7 +362,8 @@ function dial(aj, r) {
     arco(20, "rec", `Ciclo ${i + 1}: recambio de 20 min`);
   }
   for (let h = 0; h < aj.tHoras; h++) {
-    const ang = (h / aj.tHoras) * 2 * Math.PI - Math.PI / 2;
+    // Sin restar 90°: el SVG entero ya está girado −90° (CSS), igual que los arcos, que empiezan en 0°.
+    const ang = (h / aj.tHoras) * 2 * Math.PI;
     const l = document.createElementNS(SVGNS, "line");
     l.setAttribute("x1", String(120 + 112 * Math.cos(ang))); l.setAttribute("y1", String(120 + 112 * Math.sin(ang)));
     l.setAttribute("x2", String(120 + 119 * Math.cos(ang))); l.setAttribute("y2", String(120 + 119 * Math.sin(ang)));

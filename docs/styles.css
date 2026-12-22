@@ -46,7 +46,17 @@ h2 { font-size: 1.25rem; margin: 1.5rem 0 .6rem; letter-spacing: -.01em; }
 .hero h1 { font-size: clamp(1.6rem, 6vw, 2.3rem); line-height: 1.05; margin: 0; font-weight: 800; letter-spacing: -.02em; }
 .sub { margin: .2rem 0 0; color: #a9dcd6; }
 .cicladora { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: center; }
-@media (max-width: 34rem) { .cicladora { grid-template-columns: 1fr; justify-items: center; } }
+/* En el celular, carátula y cifras lado a lado para que el formulario quede cerca. */
+@media (max-width: 34rem) {
+  .cicladora { grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .75rem; }
+  .dial-caja { width: 100%; }
+  .chips { grid-template-columns: 1fr; gap: .35rem; }
+  .chips div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .4rem .65rem; }
+  .chips dd { font-size: 1.2rem; }
+  .centro b { font-size: 1.35rem; }
+  .centro small { font-size: .68rem; }
+  .aviso-corto { margin-top: .6rem; font-size: .8rem; }
+}
 .dial-caja { position: relative; width: min(15rem, 72vw); aspect-ratio: 1; }
 #dial { width: 100%; height: 100%; transform: rotate(-90deg); }
 #dial circle { fill: none; stroke-width: 18; }
@@ -68,7 +78,7 @@ h2 { font-size: 1.25rem; margin: 1.5rem 0 .6rem; letter-spacing: -.01em; }
 .chips dt { font-size: .8rem; color: #a9dcd6; }
 .chips dd { margin: .1rem 0 0; font-size: 1.5rem; font-weight: 700; color: #fff; }
 .ver { grid-column: 1 / -1; justify-self: start; color: var(--aqua); font-weight: 600; }
-@media (max-width: 34rem) { .ver { justify-self: center; } }
+
 .hero-vacio { margin: 0; padding: 1rem; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 12px; color: #bfe9e4; }
 .aviso-corto { max-width: 44rem; margin: 1rem auto 0; font-size: .85rem; color: #a9dcd6; }
 
@@ -89,6 +99,7 @@ h2 { font-size: 1.25rem; margin: 1.5rem 0 .6rem; letter-spacing: -.01em; }
 .pasos button.falta i { background: var(--coral); }
 .pasos button[aria-current] { background: var(--marca); border-color: var(--marca); color: var(--campo); }
 .pasos button[aria-current].ok i { background: var(--aqua); }
+.pasos button[aria-current] i { box-shadow: 0 0 0 2px var(--campo); }
 .pasos .todo { margin-left: auto; color: var(--marca); }
 
 /* Tarjetas del formulario */
@@ -103,8 +114,10 @@ input[type="number"], select {
   font: inherit; font-size: 16px; color: var(--tinta); background: var(--fondo); border: 1px solid var(--linea); border-radius: 10px;
 }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, .seg input:focus-visible + span {
-  outline: 3px solid var(--aqua); outline-offset: 2px;
+  outline: 3px solid var(--marca); outline-offset: 2px;
 }
+/* En el encabezado oscuro el aqua sí contrasta; en las tarjetas claras daba 1.8:1. */
+.hero :focus-visible { outline-color: var(--aqua); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .75rem; }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 26rem) { .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -120,10 +133,12 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .check { display: flex; gap: .55rem; align-items: center; color: var(--tinta); margin-top: 1rem; }
 .check input { width: 1.25rem; height: 1.25rem; accent-color: var(--marca); }
 
-.stepper { display: flex; align-items: stretch; gap: .35rem; margin-top: .25rem; }
-.stepper input[type="number"] { margin-top: 0; text-align: center; }
-.stepper button { flex: none; width: 46px; min-height: 46px; border-radius: 10px; border: 1px solid var(--linea); background: var(--aqua-suave); color: var(--marca); font: 700 1.3rem/1 var(--display); cursor: pointer; padding: 0; }
+.stepper { display: flex; align-items: stretch; gap: .3rem; margin-top: .25rem; }
+.stepper input[type="number"] { margin-top: 0; text-align: center; padding-left: .3rem; padding-right: .3rem; }
+.stepper button { flex: none; width: 40px; min-height: 46px; touch-action: manipulation; border-radius: 10px; border: 1px solid var(--linea); background: var(--aqua-suave); color: var(--marca); font: 700 1.3rem/1 var(--display); cursor: pointer; padding: 0; }
 .stepper button:active { transform: scale(.96); }
+/* En teléfonos de menos de 368 px, una columna para que las cifras no se corten. */
+@media (max-width: 23rem) { fieldset[data-paso="1"] .grid { grid-template-columns: 1fr; } }
 
 .desliz { width: 100%; margin: .6rem 0 0; accent-color: var(--est); min-height: 28px; }
 
